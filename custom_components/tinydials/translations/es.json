@@ -1,26 +1,29 @@
 {
   "config": {
     "abort": {
-      "mqtt_missing": "TinyDials envía los datos por MQTT. Configura primero la integración MQTT y después vuelve a añadir TinyDials.",
-      "entity_changed": "Una entidad ha cambiado durante la configuración. Empieza de nuevo y comprueba la selección."
+      "mqtt_missing": "TinyDials envía los datos por MQTT. Configura primero la integración MQTT y después vuelve a añadir TinyDials."
     },
     "error": {
       "none": "Elige al menos una entidad.",
-      "too_many": "Elige como máximo {limit} entidades.",
+      "too_many": "Elige como máximo {limit} entidades. Quita las filas sobrantes",
       "clock": "TinyDials muestra la hora solo en sus widgets de reloj. Quita: {names}",
       "not_found": "Home Assistant no encuentra: {names}",
       "word": "La primera palabra, en Avanzado, puede tener hasta 32 letras minúsculas, cifras y guiones, y no puede terminar en -command.",
-      "conflict": "Elige Automático, Luz o Interruptor, o desactiva el control para usar este dibujo."
+      "conflict": "Elige Automático, Luz o Interruptor, o desactiva el control para usar este dibujo.",
+      "duplicate": "Entidad repetida",
+      "changed": "La entidad ha cambiado. Vuelve a abrir el formulario y comprueba la selección",
+      "invalid": "Comprueba la entidad, el nombre, el dibujo y el control",
+      "missing": "No se puede activar el control de una entidad ausente",
+      "unsupported": "Solo puedes controlar luces e interruptores. Usa Automático para sensores no binarios",
+      "warning": "Las entidades ausentes conservan sus ajustes. Un ID reutilizado puede mostrar el nombre del nuevo dispositivo. Revisa estas filas",
+      "reset_control": "La entidad ha cambiado. El control de {names} está desactivado. Revisa la selección y vuelve a enviar el formulario. Activa el control solo si quieres manejar este dispositivo."
     },
     "step": {
       "user": {
         "title": "Elegir entidades",
-        "description": "Elige hasta {limit} entidades en el orden que prefieras. En la siguiente página, selecciona Editar una entidad para configurar el control.",
+        "description": "Añade hasta {limit} entidades. Arrastra para reordenar. Enviar guarda toda la lista.{missing}",
         "data": {
           "entities": "Entidades"
-        },
-        "data_description": {
-          "entities": "Escribe para buscar. Hasta {limit} entidades. No se pueden elegir relojes ni otros sensores que contienen una hora."
         },
         "sections": {
           "advanced": {
@@ -33,52 +36,6 @@
               "word": "Letras minúsculas, cifras y guiones, hasta 32. Debe ser la misma en la app TinyDials y en las reglas de acceso del bróker."
             }
           }
-        }
-      },
-      "ready": {
-        "title": "Tus entidades están listas",
-        "description": "El control está desactivado de forma predeterminada. Edita una luz o un interruptor para permitir su control desde los widgets. Nada se guarda hasta que finalices la configuración.",
-        "menu_options": {
-          "edit": "Editar una entidad",
-          "save": "Finalizar configuración"
-        }
-      },
-      "edit": {
-        "title": "Editar una entidad",
-        "data": {
-          "entity": "Entidad"
-        }
-      },
-      "details": {
-        "title": "Editar {entity}",
-        "data": {
-          "name": "Nombre en los widgets",
-          "show_as": "Mostrar como",
-          "control": "Permitir el control desde los widgets"
-        },
-        "data_description": {
-          "name": "Déjalo en blanco para usar el nombre de Home Assistant.",
-          "control": "Permite encender o apagar este dispositivo con un clic en el widget. Nunca lo actives para calefactores, cerraduras, puertas ni nada que pueda causar daños. Un grupo controla a todos sus miembros. Un dispositivo sin ID único hereda el permiso si reutiliza este ID de entidad.",
-          "show_as": "El control funciona con Automático, Luz o Interruptor."
-        }
-      },
-      "again": {
-        "title": "Cambios sin guardar",
-        "description": "Has editado `{entity}`. Nada se guarda hasta que finalices la configuración.",
-        "menu_options": {
-          "edit": "Editar otra entidad",
-          "save": "Finalizar configuración"
-        }
-      },
-      "binary": {
-        "title": "Editar {entity}",
-        "data": {
-          "name": "Nombre en los widgets",
-          "show_as": "Mostrar como"
-        },
-        "data_description": {
-          "name": "Déjalo en blanco para usar el nombre de Home Assistant.",
-          "show_as": "Los sensores binarios son de solo lectura con cualquier dibujo."
         }
       }
     }
@@ -86,21 +43,25 @@
   "options": {
     "error": {
       "none": "Elige al menos una entidad.",
-      "too_many": "Elige como máximo {limit} entidades.",
+      "too_many": "Elige como máximo {limit} entidades. Quita las filas sobrantes",
       "clock": "TinyDials muestra la hora solo en sus widgets de reloj. Quita: {names}",
       "not_found": "Home Assistant no encuentra: {names}",
       "word": "La primera palabra, en Avanzado, puede tener hasta 32 letras minúsculas, cifras y guiones, y no puede terminar en -command.",
-      "conflict": "Elige Automático, Luz o Interruptor, o desactiva el control para usar este dibujo."
+      "conflict": "Elige Automático, Luz o Interruptor, o desactiva el control para usar este dibujo.",
+      "duplicate": "Entidad repetida",
+      "changed": "La entidad ha cambiado. Vuelve a abrir el formulario y comprueba la selección",
+      "invalid": "Comprueba la entidad, el nombre, el dibujo y el control",
+      "missing": "No se puede activar el control de una entidad ausente",
+      "unsupported": "Solo puedes controlar luces e interruptores. Usa Automático para sensores no binarios",
+      "warning": "Las entidades ausentes conservan sus ajustes. Un ID reutilizado puede mostrar el nombre del nuevo dispositivo. Revisa estas filas",
+      "reset_control": "La entidad ha cambiado. El control de {names} está desactivado. Revisa la selección y vuelve a enviar el formulario. Activa el control solo si quieres manejar este dispositivo."
     },
     "step": {
       "choose": {
         "title": "Elegir entidades",
-        "description": "El control está desactivado para las entidades nuevas. Las demás conservan sus ajustes.",
+        "description": "Añade hasta {limit} entidades. Arrastra para reordenar. Enviar guarda toda la lista.{missing}",
         "data": {
           "entities": "Entidades"
-        },
-        "data_description": {
-          "entities": "Escribe para buscar. Hasta {limit} entidades. No se pueden elegir relojes ni otros sensores que contienen una hora."
         },
         "sections": {
           "advanced": {
@@ -113,93 +74,10 @@
               "word": "Letras minúsculas, cifras y guiones, hasta 32. Debe ser la misma en la app TinyDials y en las reglas de acceso del bróker."
             }
           }
-        }
-      },
-      "choose_removed": {
-        "title": "Elegir entidades",
-        "description": "Otras entidades usan ahora estos identificadores. Si guardas aquí, TinyDials eliminará las siguientes entradas: `{removed}`.\n\nEl control está desactivado para las entidades nuevas. Las demás conservan sus ajustes.",
-        "data": {
-          "entities": "Entidades"
-        },
-        "data_description": {
-          "entities": "Escribe para buscar. Hasta {limit} entidades. No se pueden elegir relojes ni otros sensores que contienen una hora."
-        },
-        "sections": {
-          "advanced": {
-            "name": "Avanzado",
-            "description": "No lo cambies, salvo que dos Home Assistant compartan un mismo bróker MQTT.",
-            "data": {
-              "word": "Primera palabra del tema"
-            },
-            "data_description": {
-              "word": "Letras minúsculas, cifras y guiones, hasta 32. Debe ser la misma en la app TinyDials y en las reglas de acceso del bróker."
-            }
-          }
-        }
-      },
-      "init": {
-        "title": "Configurar TinyDials",
-        "menu_options": {
-          "choose": "Elegir entidades",
-          "edit": "Editar una entidad"
-        },
-        "menu_option_descriptions": {
-          "choose": "Añade, elimina u ordena entidades. Cambia el tema MQTT en Avanzado.",
-          "edit": "Cambia el nombre, el dibujo o el permiso de control."
-        }
-      },
-      "edit": {
-        "title": "Editar una entidad",
-        "data": {
-          "entity": "Entidad"
-        }
-      },
-      "details": {
-        "title": "Editar {entity}",
-        "data": {
-          "name": "Nombre en los widgets",
-          "show_as": "Mostrar como",
-          "control": "Permitir el control desde los widgets"
-        },
-        "data_description": {
-          "name": "Déjalo en blanco para usar el nombre de Home Assistant.",
-          "control": "Permite encender o apagar este dispositivo con un clic en el widget. Nunca lo actives para calefactores, cerraduras, puertas ni nada que pueda causar daños. Un grupo controla a todos sus miembros. Un dispositivo sin ID único hereda el permiso si reutiliza este ID de entidad.",
-          "show_as": "El control funciona con Automático, Luz o Interruptor."
-        }
-      },
-      "again": {
-        "title": "Cambios sin guardar",
-        "description": "Has editado `{entity}`. Nada se guarda hasta que selecciones Guardar y cerrar.",
-        "menu_options": {
-          "edit": "Editar otra entidad",
-          "save": "Guardar y cerrar"
-        }
-      },
-      "binary": {
-        "title": "Editar {entity}",
-        "data": {
-          "name": "Nombre en los widgets",
-          "show_as": "Mostrar como"
-        },
-        "data_description": {
-          "name": "Déjalo en blanco para usar el nombre de Home Assistant.",
-          "show_as": "Los sensores binarios son de solo lectura con cualquier dibujo."
-        }
-      },
-      "missing": {
-        "title": "Editar {entity}",
-        "description": "Ya no está en Home Assistant",
-        "data": {
-          "name": "Nombre en los widgets",
-          "show_as": "Mostrar como"
-        },
-        "data_description": {
-          "name": "Déjalo en blanco para usar el nombre de Home Assistant."
         }
       }
     },
     "abort": {
-      "entity_changed": "Una entidad ha cambiado durante la edición. Vuelve a abrir Configurar y comprueba la selección.",
       "options_changed": "Los ajustes han cambiado. No se han guardado tus cambios. Vuelve a abrir Configurar."
     }
   },
@@ -215,7 +93,7 @@
         "step": {
           "confirm": {
             "title": "Otro Home Assistant usa el tema de TinyDials",
-            "description": "Otro Home Assistant está enviando en el tema \"{word}\", así que este ha dejado de enviar datos a tus widgets.\n\n**Si usas los dos:** cierra esta ventana, abre la integración TinyDials, elige Configurar → Elegir entidades e introduce otra primera palabra en Avanzado.\n\n**Si el otro ya no existe:** pulsa Enviar. Este vuelve a comprobar el tema, lo que tarda hasta 90 segundos."
+            "description": "Otro Home Assistant está enviando en el tema \"{word}\", así que este ha dejado de enviar datos a tus widgets.\n\n**Si usas los dos:** cierra esta ventana, abre la integración TinyDials, elige Configurar e introduce otra primera palabra en Avanzado.\n\n**Si el otro ya no existe:** pulsa Enviar. Este vuelve a comprobar el tema, lo que tarda hasta 90 segundos."
           }
         }
       }
@@ -231,6 +109,25 @@
         "window": "Ventana",
         "motion": "Movimiento",
         "sensor": "Sensor general"
+      }
+    },
+    "row": {
+      "fields": {
+        "entity_id": {
+          "name": "Entidad"
+        },
+        "name": {
+          "name": "Nombre en los widgets",
+          "description": "Déjalo en blanco para usar el nombre de Home Assistant."
+        },
+        "show_as": {
+          "name": "Mostrar como",
+          "description": "Usa Automático para los sensores normales. Los sensores binarios son de solo lectura."
+        },
+        "control": {
+          "name": "Permitir el control desde los widgets",
+          "description": "Permite encender o apagar este dispositivo con un clic en el widget. Nunca lo actives para calefactores, cerraduras, puertas ni nada que pueda causar daños. Un grupo controla a todos sus miembros. Un dispositivo sin ID único hereda el permiso si reutiliza este ID de entidad."
+        }
       }
     }
   }

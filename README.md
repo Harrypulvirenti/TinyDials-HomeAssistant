@@ -31,44 +31,38 @@ If you installed TinyDials with HACS, it carries over automatically without any 
 Updates appear under **Settings → Updates**. For repositories added from a link, the Marketplace
 checks every 48 hours while GitHub stays connected.
 
-**After an update**, restart Home Assistant, then **reload the browser page or restart the
-Home Assistant app** before opening Configure. An open page can keep old translations and show
-labels such as `show_as`. Closing and reopening Configure alone does not refresh them.
-See the [release notes](CHANGELOG.md).
+**After an update**, restart Home Assistant. Reload an open browser page or restart the app
+to refresh older instructions. The editor sends its labels with the form in Home Assistant’s
+configured language. The surrounding page follows your frontend language.
 
 ## 2. Choose what to show
 
-1. If setup is not already open, go to **Settings → Devices & services → Add integration**
-   and search for **TinyDials**.
-2. Pick your entities in the list. Type to search, up to 64. The widgets offer them in this order.
-   You cannot choose timestamp or uptime sensors. If another sensor has a time of day in its
-   text, its widget shows no value.
-3. Choose **Finish setup** to use the defaults, or **Edit an entity** to customise one.
-   If there is only one entity, its settings open directly. Check the entity ID in parentheses after the name,
-   especially when two devices have the same name.
-4. Enter a short **Name in widgets**, or leave it empty to follow Home Assistant.
-   **Show as** offers Light, Switch, Door, Window, Motion and General sensor for lights, switches
-   and binary sensors. **Automatic** follows Home Assistant. General sensor uses Home Assistant’s
-   wording for the state, such as Open or Closed. Other sensors always use their device class and unit.
-5. **Control is off by default.** To switch a light or switch from a widget, turn on
-   **Allow control from widgets** and use Automatic, Light or Switch. A plug powering a lamp can
-   look like a light. Tapping it still switches the plug. Turn off control before using a door,
-   window, motion or general sensor drawing. A binary sensor is always read-only.
-6. Select **Next**, then **Edit another entity** or **Finish setup**. Closing before finishing
-   discards the edits.
+1. Open **Settings → Devices & services → Add integration** and search for **TinyDials**.
+   Later, use **Settings → Devices & services → TinyDials → Configure** for the same list.
+2. Select **Add** and choose an **Entity**. Choose 1 to 64 entities. Timestamp and uptime
+   sensors cannot be added. If another sensor contains a time of day, its widget shows no value.
+3. Leave **Name in widgets** blank to follow Home Assistant renames. The list always uses
+   Home Assistant names. Two rows can look alike. Check the Entity field before editing.
+4. **Show as** starts at **Automatic**. Lights, switches and binary sensors also offer Light,
+   Switch, Door, Window, Motion and General sensor. Other sensors need Automatic.
+5. Control starts off. **Allow control from widgets** works only for lights and switches
+   with Automatic, Light or Switch selected. Check the safety advice below before enabling it.
+   If you change Entity in a row the server has seen, Submit turns control off and asks
+   you to check the new device. Turn control on again only if you intend to switch it.
+   For a newly added row, check the selected device and switch before the first Submit.
+   Home Assistant sends only the final values.
+6. Use the pencil to edit, the bin to remove and the handle to drag rows into widget order.
+   Open **Advanced** only to change the first word of the MQTT topic.
+7. **Submit saves the whole list.** Add and Save in a row only update the draft.
+   Closing the main form before Submit discards the draft. Correct any errors and submit
+   again. If another window saved first or a device was replaced, reopen Configure and
+   check the current settings.
 
-Later, open **Settings → Devices & services → TinyDials → Configure**.
-**Choose entities** lets you add, remove or reorder entities and change the topic under **Advanced**.
-Submit saves that list. **Edit an entity** lets you change several entities in a row.
-Nothing in that editing session is saved until you select **Save and close**.
-If another window saves changes first, open **Configure** again and repeat your edits.
-If an entity changes identity while a page is open, start again and check the entity ID.
-
-**No longer in Home Assistant** marks a missing entity in the editor. Its widget is unavailable
-and cannot switch anything. The saved settings, including any previous permission, can apply
-again if the same entity returns. Choosing a read-only drawing removes that permission.
-If another entity takes the same ID, **Choose entities** lists the missing entries in a warning.
-Saving on that page removes those entries and their settings. Close without saving to keep them.
+A missing entity stays listed. Its ID appears when Home Assistant has no state for it.
+If another device takes that ID, the list may show the new name. The old row still belongs
+to the missing device and cannot control the replacement. Remove that row and add the
+replacement explicitly to choose it. Existing permission can resume if the original device
+returns. Turning control off or choosing a read-only drawing revokes it.
 
 > **Before you allow control**
 >
@@ -208,7 +202,7 @@ the ones left out.
 | Other MQTT devices stopped after an update of the Mosquitto app | Their login is probably missing in the access file. See step 3, "When the broker starts enforcing the list". |
 | A tap does nothing | Is **Allow control from widgets** on? Is `topic write` there? Home Assistant's log says why it refused a tap: "Refused a message from TinyDials". "expired" can mean the tap arrived late or the Mac and Home Assistant clocks differ. |
 
-**Two Home Assistants on one broker** need two names. In one of them choose **Configure → Choose entities**, open **Advanced** and enter another first
+**Two Home Assistants on one broker** need two names. In one of them choose **Configure**, open **Advanced** and enter another first
 word, such as `tinydials-cabin`. The Mac's login then needs the two lines for it as well: `topic read tinydials-cabin/#` and
 `topic write tinydials-cabin-command/#`. If the other Home Assistant is gone for good, open the notice under **Repairs** and
 confirm it instead.

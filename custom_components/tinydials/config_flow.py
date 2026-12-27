@@ -1,13 +1,10 @@
-"""Setup and options: choose entities and edit one at a time."""
+"""Setup and options share one ordered list of entities."""
 
-from collections.abc import Iterable, Mapping
-import re
-from typing import Any
-import unicodedata
 import uuid
+from collections.abc import Mapping
+from typing import Any
 
 import probatio
-
 from homeassistant.components import mqtt
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -25,7 +22,7 @@ from homeassistant.helpers.selector import (
     EntityFilterSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
-    SelectOptionDict,
+    ObjectSelector,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -55,307 +52,317 @@ from .const import (
 )
 from .reading import can_choose, clean, device_class_of, display_types
 
-SECTION_ADVANCED = "advanced"
+ADVANCED = "advanced"
 AUTOMATIC = "automatic"
-FIELD_ENTITY = "entity"
-# Reserve the ID suffix for the actual entity. Strip ID-like words even inside
-# a longer label, after normalising full-width punctuation and bidi controls.
-_ID_IN_NAME = re.compile(r"[a-z_]\w*(?:\.\w+)+", re.IGNORECASE)
+ROW = "_row"
 
 
-class ControlSelector(BooleanSelector):
-    """Keep the native switch without coercing strings or objects to True."""
+class EntityList(ObjectSelector):
+    """Render native object fields, validate each complete row in the flow."""
 
-    def __call__(self, data: Any) -> bool:
-        if not isinstance(data, bool):
-            raise probatio.Invalid("Expected a boolean")
+    def __init__(self, labels: dict[str, str], drawings: list[str]) -> None:
+        selectors = {
+            CHOICE_ENTITY_ID: EntitySelector(
+                EntitySelectorConfig(filter=EntityFilterSelectorConfig(domain=list(DOMAINS)))
+            ),
+            CHOICE_NAME: TextSelector(),
+            CHOICE_SHOW_AS: SelectSelector(
+                SelectSelectorConfig(options=drawings, mode=SelectSelectorMode.DROPDOWN)
+            ),
+            CHOICE_CONTROL: BooleanSelector(),
+        }
+        fields = {
+            key: {
+                "selector": selector,
+                "label": labels[f"{key}.name"],
+                "required": key != CHOICE_NAME,
+            }
+            for key, selector in selectors.items()
+        }
+        fields[CHOICE_SHOW_AS]["default"] = drawings[0]
+        fields[CHOICE_CONTROL]["default"] = False
+        super().__init__(
+            {
+                "multiple": True,
+                "fields": fields,
+                "label_field": CHOICE_ENTITY_ID,
+                "description_field": CHOICE_SHOW_AS,
+            }
+        )
+        self._labels = labels
+
+    def serialize(self) -> dict:
+        # The frontend accepts field help, but Core's constructor only takes labels.
+        result = super().serialize()
+        for key, field in result["selector"]["object"]["fields"].items():
+            if help_text := self._labels.get(f"{key}.description"):
+                field["description"] = help_text
+        return result
+
+    def __call__(self, data: Any) -> list[dict]:
+        # Core rejects extra keys (including our row reference) and coerces
+        # booleans. Keep the submitted values for strict checks and retries.
+        if not isinstance(data, list) or not all(isinstance(item, dict) for item in data):
+            raise probatio.Invalid("Expected a list of entities")
         return data
 
 
 class ChoiceForms(ConfigEntryBaseFlow):
-    """Keep edits in this flow until the user finishes."""
+    """A single, atomic form for setup and Configure."""
 
     _home: str
-    _word: str = DEFAULT_WORD
-    _choices: list[Choice]
-    _first_page: str
-    _selected: Choice
-    _listed: dict[str, str | None]
-    _missing: frozenset[str] = frozenset()
-    _missing_label: str
+    _step: str
+    _opened_options: Mapping[str, Any] | None = None
 
-    def _identity_changed(self, choice: Choice) -> bool:
-        expected = None if choice[CHOICE_ID] in self._missing else choice[CHOICE_ENTITY_ID]
-        return find(self.hass, self._home, choice) != expected
+    @staticmethod
+    def _saved_drawing(choice: Choice) -> str:
+        domain = split_entity_id(choice[CHOICE_ENTITY_ID])[0]
+        drawing = choice.get(CHOICE_SHOW_AS)
+        return drawing if drawing in display_types(domain) else AUTOMATIC
 
-    def _finish(self, options: dict[str, Any]) -> ConfigFlowResult:
-        raise NotImplementedError
+    async def _open(self) -> ConfigFlowResult:
+        language = self.hass.config.language
+        category = "options" if self._opened_options is not None else "config"
+        texts = await async_get_translations(self.hass, language, category, [DOMAIN])
+        prefix = f"component.{DOMAIN}.{category}.error."
+        self._messages = {
+            k.removeprefix(prefix): v for k, v in texts.items() if k.startswith(prefix)
+        }
+        labels = await async_get_translations(self.hass, language, "selector", [DOMAIN])
+        prefix = f"component.{DOMAIN}.selector.row.fields."
+        self._labels = {
+            k.removeprefix(prefix): v for k, v in labels.items() if k.startswith(prefix)
+        }
+        self._drawings = {
+            key: labels[f"component.{DOMAIN}.selector.show_as.options.{key}"]
+            for key in (AUTOMATIC, *display_types("light"))
+        }
+        # A future translation collision must not pick a drawing by insertion order.
+        self._kinds: dict[str, str | None] = {}
+        for key, label in self._drawings.items():
+            self._kinds[label] = None if label in self._kinds else key
 
-    async def _pick(self, user_input: dict[str, Any] | None) -> ConfigFlowResult:
-        """Page one: which entities, in which order."""
-        errors: dict[str, str] = {}
-        names = ""
-        shown = list(self._shown_choices())
-        picked = [entity_id for entity_id, _ in shown]
-        visible = {choice[CHOICE_ID] for _, choice in shown}
-        removed = [self._label(c) for c in self._choices if c[CHOICE_ID] not in visible]
-        word = self._word
-        if user_input is None:
-            # The selector submits entity IDs. Pin their registry owners while
-            # the picker is open, including previously selected missing rows.
-            self._listed = {
-                key: id_of(self.hass, self._home, key)
-                for key in (*self.hass.states.async_entity_ids(DOMAINS), *picked)
-            }
-        else:
-            registry = er.async_get(self.hass)
-            picked = list(
-                dict.fromkeys(
-                    er.async_resolve_entity_id(registry, entity_id) or entity_id
-                    for entity_id in user_input[CONF_ENTITIES]
-                )
+        self._owners = {
+            key: id_of(self.hass, self._home, key)
+            for key in self.hass.states.async_entity_ids(DOMAINS)
+        }
+        self._original: dict[str, Choice] = {}
+        self._bound: dict[str, str] = {}
+        self._missing: set[str] = set()
+        self._without_state: set[str] = set()
+        rows = []
+        options = self._opened_options or {}
+        for stored in options.get(CONF_ENTITIES, []):
+            choice = look_up(self.hass, self._home, stored)[1]
+            entity = choice[CHOICE_ENTITY_ID]
+            row_id = uuid.uuid4().hex
+            self._original[row_id] = choice
+            self._bound[row_id] = entity
+            self._owners[entity] = id_of(self.hass, self._home, entity)
+            if find(self.hass, self._home, choice) is None:
+                self._missing.add(row_id)
+            elif self.hass.states.get(entity) is None:
+                self._without_state.add(row_id)
+            rows.append(
+                {
+                    ROW: row_id,
+                    CHOICE_ENTITY_ID: entity,
+                    CHOICE_NAME: choice.get(CHOICE_NAME, ""),
+                    CHOICE_SHOW_AS: self._drawings[self._saved_drawing(choice)],
+                    CHOICE_CONTROL: permits_control(choice),
+                }
             )
-            if any(
-                self._listed.get(key) != id_of(self.hass, self._home, key)
-                for key in picked
-            ):
-                return self.async_abort(reason="entity_changed")
-            word = user_input[SECTION_ADVANCED][CONF_WORD].strip()
-            choices = {entity_id: self._choose(entity_id) for entity_id in picked}
-            if missing := [key for key, choice in choices.items() if choice is None]:
-                errors[CONF_ENTITIES] = "not_found"
-                names = ", ".join(missing)
-            elif clocks := [key for key in picked if self._is_clock(key)]:
-                errors[CONF_ENTITIES] = "clock"
-                names = ", ".join(clocks)
-            elif not picked:
-                errors[CONF_ENTITIES] = "none"
-            elif len(picked) > MAX_ENTITIES:
-                errors[CONF_ENTITIES] = "too_many"
-            if not valid_word(word):
-                errors["base"] = "word"
-            if not errors:
-                self._word = word
-                self._choices = [choice for choice in choices.values() if choice]
-                if self._first_page == "choose":
-                    return await self.async_step_save()
-                return await self.async_step_ready()
+        return self._form(rows, options.get(CONF_WORD, DEFAULT_WORD))
+
+    def _form(
+        self, rows: list[dict], word: str, error: str = "", *, expand=False
+    ) -> ConfigFlowResult:
+        # The browser preserves extra item keys through edits and reordering.
+        # Bind every row returned on a retry, even after a topic or size error.
+        bound = {}
+        for item in rows:
+            row_id = item.get(ROW)
+            if not isinstance(row_id, str) or row_id not in self._bound or row_id in bound:
+                if ROW in item:
+                    # An unknown or repeated reference cannot carry a grant.
+                    item[CHOICE_CONTROL] = False
+                row_id = item[ROW] = uuid.uuid4().hex
+            bound[row_id] = self._entity(item)
+        self._bound = bound
+        missing = [
+            f"{n}. {self._original[item[ROW]][CHOICE_ENTITY_ID]}"
+            for n, item in enumerate(rows, 1)
+            if isinstance(item.get(ROW), str)
+            and (item[ROW] in self._missing or item[ROW] in self._without_state)
+        ]
+        warning = ""
+        if missing:
+            warning = "\n\n" + self._messages["warning"] + " — " + ", ".join(missing)
         return self.async_show_form(
-            step_id="choose_removed" if removed else self._first_page,
-            last_step=self._first_page == "choose",
+            step_id=self._step,
+            last_step=True,
             data_schema=probatio.Schema(
                 {
                     probatio.Required(
-                        CONF_ENTITIES, description={"suggested_value": picked}
-                    ): EntitySelector(
-                        EntitySelectorConfig(
-                            multiple=True,
-                            reorder=True,
-                            filter=EntityFilterSelectorConfig(domain=list(DOMAINS)),
-                        )
-                    ),
-                    probatio.Required(SECTION_ADVANCED): section(
+                        CONF_ENTITIES, default=list, description={"suggested_value": rows}
+                    ): EntityList(self._labels, list(self._kinds)),
+                    probatio.Required(ADVANCED): section(
                         probatio.Schema(
                             {probatio.Required(CONF_WORD, default=word): TextSelector()}
                         ),
-                        {"collapsed": "base" not in errors},
+                        {"collapsed": not expand},
                     ),
                 }
             ),
-            errors=errors,
-            description_placeholders={
-                "names": names, "limit": str(MAX_ENTITIES), "removed": ", ".join(removed)
-            },
+            errors={"base": error} if error else {},
+            description_placeholders={"limit": str(MAX_ENTITIES), "missing": warning},
         )
 
-    async def async_step_edit(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Names are display text only. Bind edits to the stable ID."""
-        if len(self._choices) == 1:
-            self._selected = self._choices[0]
-        elif user_input is not None:
-            self._selected = next(
-                c for c in self._choices if c[CHOICE_ID] == user_input[FIELD_ENTITY]
-            )
+    def _entity(self, item: dict) -> str:
+        value = item.get(CHOICE_ENTITY_ID)
+        if not isinstance(value, str):
+            return ""
+        return er.async_resolve_entity_id(er.async_get(self.hass), value) or ""
+
+    def _choice(self, item: dict, seen: set[str]) -> Choice | str:
+        """Return a fresh choice or a diagnostic key. Never persist browser metadata."""
+        row_id = item.get(ROW, "")
+        if not isinstance(row_id, str) or (ROW in item and row_id not in self._bound):
+            return "invalid"
+        if item.keys() - {ROW, CHOICE_ENTITY_ID, CHOICE_NAME, CHOICE_SHOW_AS, CHOICE_CONTROL}:
+            return "invalid"
+        entity = self._entity(item)
+        if not entity or (domain := split_entity_id(entity)[0]) not in DOMAINS:
+            return "invalid"
+        original = self._original.get(row_id)
+        owner = id_of(self.hass, self._home, entity)
+        if owner != self._owners.get(entity):
+            return "changed"
+        missing = row_id in self._missing
+        if original is not None:
+            if find(self.hass, self._home, original) != (None if missing else entity):
+                return "changed"
+            choice = dict(original)
         else:
-            options = [
-                SelectOptionDict(value=c[CHOICE_ID], label=self._picker_label(c))
-                for c in self._choices
-            ]
-            return self.async_show_form(
-                step_id="edit",
-                last_step=False,
-                data_schema=probatio.Schema({
-                    probatio.Required(FIELD_ENTITY): SelectSelector(
-                        SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN)
-                    )
-                }),
-            )
-        return await self.async_step_details()
+            if not owner or self.hass.states.get(entity) is None:
+                return "not_found"
+            choice = {CHOICE_ID: owner, CHOICE_ENTITY_ID: entity}
 
-    async def async_step_details(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Reject conflicts without losing any of the user's edits."""
-        choice = self._selected
-        if self._identity_changed(choice):
-            return self.async_abort(reason="entity_changed")
-        missing = choice[CHOICE_ID] in self._missing
-        domain = split_entity_id(choice[CHOICE_ENTITY_ID])[0]
-        types = display_types(domain)
-        name = choice.get(CHOICE_NAME, "")
-        kind = choice.get(CHOICE_SHOW_AS)
-        control = permits_control(choice)
-        errors = {}
-        if user_input is not None:
-            name = user_input.get(CHOICE_NAME, "")
-            kind = user_input.get(CHOICE_SHOW_AS, AUTOMATIC)
-            if missing:
-                # A name edit keeps the permission for a returning device.
-                # Choosing a read-only drawing revokes it even while absent.
-                control = control and kind in (AUTOMATIC, *SWITCHABLE)
+        if choice[CHOICE_ID] in seen:
+            return "duplicate"
+        seen.add(choice[CHOICE_ID])
+        state = self.hass.states.get(entity)
+        if not missing and state is not None and not can_choose(domain, device_class_of(state)):
+            return "clock"
+        name = item.get(CHOICE_NAME, "")
+        drawing = item.get(CHOICE_SHOW_AS)
+        control = item.get(CHOICE_CONTROL, False)
+        if (
+            not isinstance(name, str)
+            or not isinstance(drawing, str)
+            or drawing not in self._kinds
+            or not isinstance(control, bool)
+        ):
+            return "invalid"
+        saved = self._saved_drawing(choice)
+        if original is not None and drawing == self._drawings[saved]:
+            kind = saved
+        elif (kind := self._kinds[drawing]) is None:
+            return "invalid"
+        if (kind != AUTOMATIC and kind not in display_types(domain)) or (
+            control and domain not in SWITCHABLE
+        ):
+            return "unsupported"
+        if control and (missing or row_id in self._without_state or state is None):
+            if not permits_control(choice):
+                return "missing"
+            control = kind in (AUTOMATIC, *SWITCHABLE)
+        if control and kind not in (AUTOMATIC, *SWITCHABLE):
+            return "conflict"
+
+        for key in (CHOICE_NAME, CHOICE_SHOW_AS, CHOICE_CONTROL):
+            choice.pop(key, None)
+        if short := clean(name):
+            choice[CHOICE_NAME] = short
+        if kind != AUTOMATIC:
+            choice[CHOICE_SHOW_AS] = kind
+        if control:
+            choice[CHOICE_CONTROL] = True
+        return look_up(self.hass, self._home, choice)[1]
+
+    def _submit(self, data: dict) -> ConfigFlowResult:
+        rows = [dict(item) for item in data[CONF_ENTITIES]]
+        word = data[ADVANCED][CONF_WORD]
+        # Check before other validation. An unrelated error must never rebind
+        # an inherited tick to a different device.
+        changed = []
+        for number, item in enumerate(rows, 1):
+            row_id = item.get(ROW)
+            if not isinstance(row_id, str) or row_id not in self._bound:
+                continue
+            entity = self._entity(item)
+            if entity != self._bound[row_id]:
+                item.pop(ROW)
+                item[CHOICE_CONTROL] = False
+                changed.append(entity or f"#{number}")
+        if changed:
+            message = self._messages["reset_control"].format(names=", ".join(changed))
+            return self._form(rows, word, message)
+        if not valid_word(word.strip()):
+            return self._form(rows, word, self._messages["word"], expand=True)
+        if not rows:
+            return self._form(rows, word, self._messages["none"])
+        choices = []
+        errors: dict[str, list[str]] = {}
+        seen: set[str] = set()
+        row_ids: set[str] = set()
+        for index, item in enumerate(rows):
+            row_id = item.get(ROW)
+            if index >= MAX_ENTITIES:
+                result = "too_many"
+            elif isinstance(row_id, str) and row_id in row_ids:
+                result = "duplicate"
             else:
-                control = user_input.get(CHOICE_CONTROL, False)
-            if control and (domain not in SWITCHABLE or kind not in (AUTOMATIC, *SWITCHABLE)):
-                errors[CHOICE_CONTROL] = "conflict"
+                result = self._choice(item, seen)
+            if isinstance(row_id, str):
+                row_ids.add(row_id)
+            if isinstance(result, str):
+                entity = item.get(CHOICE_ENTITY_ID)
+                label = entity if isinstance(entity, str) and entity else f"#{index + 1}"
+                errors.setdefault(result, []).append(label)
             else:
-                for key in (CHOICE_NAME, CHOICE_SHOW_AS, CHOICE_CONTROL):
-                    choice.pop(key, None)
-                if short := clean(name):
-                    choice[CHOICE_NAME] = short
-                if kind in types:
-                    choice[CHOICE_SHOW_AS] = kind
-                if control:
-                    choice[CHOICE_CONTROL] = True
-                return await self.async_step_again()
-
-        fields: dict[Any, Any] = {
-            probatio.Optional(CHOICE_NAME, description={"suggested_value": name}): TextSelector()
-        }
-        if types:
-            fields[probatio.Required(
-                CHOICE_SHOW_AS, default=kind if kind in types else AUTOMATIC
-            )] = SelectSelector(
-                SelectSelectorConfig(
-                    options=[AUTOMATIC, *types],
-                    translation_key=CHOICE_SHOW_AS,
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
+                choices.append(result)
+        if errors:
+            # Both flow dialogs display the supplied message when a translation
+            # is absent. Send the fully localised text even to a 0.1.3 tab.
+            reason, names = next(iter(errors.items()))
+            message = self._messages[reason]
+            if "{names}" not in message:
+                message += " — {names}"
+            return self._form(
+                rows, word, message.format(names=", ".join(names), limit=MAX_ENTITIES)
             )
-        if domain in SWITCHABLE and not missing:
-            fields[probatio.Required(CHOICE_CONTROL, default=control)] = ControlSelector()
-        step_id = "binary" if domain == "binary_sensor" else "details"
-        return self.async_show_form(
-            step_id="missing" if missing else step_id,
-            data_schema=probatio.Schema(fields),
-            description_placeholders={"entity": self._label(choice)},
-            errors=errors,
-            last_step=False,
-        )
+        return self._finish({CONF_WORD: word.strip(), CONF_ENTITIES: choices})
 
-    # Home Assistant looks up field help by step ID. The binary form uses the
-    # same validation, with its own localised explanation for read-only devices.
-    async_step_binary = async_step_details
-    async_step_missing = async_step_details
-
-    async def async_step_again(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Offer another edit or finish the flow."""
-        return self.async_show_menu(
-            step_id="again",
-            menu_options=["edit", "save"],
-            description_placeholders={"entity": self._picker_label(self._selected)},
-        )
-
-    async def async_step_save(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Commit all edits together."""
-        if any(self._identity_changed(choice) for choice in self._choices):
-            return self.async_abort(reason="entity_changed")
-        return self._finish({CONF_WORD: self._word, CONF_ENTITIES: self._choices})
-
-    @callback
-    def _shown_choices(self) -> Iterable[tuple[str, Choice]]:
-        """The choices the list can show, by entity ID.
-
-        It cannot show a deleted entity whose entity ID now belongs to another one:
-        saving would choose that other one without anybody asking for it.
-        """
-        for choice in self._choices:
-            entity_id = find(self.hass, self._home, choice)
-            if entity_id is None:
-                entity_id = choice[CHOICE_ENTITY_ID]
-                if id_of(self.hass, self._home, entity_id) is not None:
-                    continue
-            yield entity_id, choice
-
-    @callback
-    def _choose(self, entity_id: str) -> Choice | None:
-        """The stored choice behind an entity ID, or a new one. None: no such entity."""
-        choice_id = id_of(self.hass, self._home, entity_id)
-        for shown_id, choice in self._shown_choices():
-            if choice[CHOICE_ID] == choice_id or (
-                choice_id is None and shown_id == entity_id
-            ):
-                return look_up(self.hass, self._home, choice)[1]
-        if choice_id is None or self.hass.states.get(entity_id) is None:
-            return None
-        new = {CHOICE_ID: choice_id, CHOICE_ENTITY_ID: entity_id}
-        return look_up(self.hass, self._home, new)[1]
-
-    @callback
-    def _is_clock(self, entity_id: str) -> bool:
-        state = self.hass.states.get(entity_id)
-        return state is not None and not can_choose(
-            state.domain, device_class_of(state)
-        )
-
-    def _picker_label(self, choice: Choice) -> str:
-        label = self._label(choice)
-        if choice[CHOICE_ID] in self._missing:
-            return f"{self._missing_label} — {label}"
-        return label
-
-    @staticmethod
-    def _label(choice: Choice) -> str:
-        """Keep the real ID intact and bind only the stable ID to a selection."""
-        entity_id = choice[CHOICE_ENTITY_ID]
-        name = unicodedata.normalize("NFKC", choice[CHOICE_LAST_NAME])
-        name = "".join(c for c in name if unicodedata.category(c) != "Cf")
-        # The confirmation description puts the label in a Markdown code span.
-        name = _ID_IN_NAME.sub("", name).replace("`", "’")
-        name = re.sub(r"\(\s*\)|\[\s*\]", "", name)
-        short = clean(name, 32) or clean(split_entity_id(entity_id)[1].replace("_", " "), 32)
-        return f"{short} ({entity_id})"
+    def _finish(self, options: dict) -> ConfigFlowResult:
+        raise NotImplementedError
 
 
 class TinyDialsConfigFlow(ChoiceForms, ConfigFlow, domain=DOMAIN):
     """The setup."""
 
     VERSION = 1
-    _first_page = "user"
+    _step = "user"
 
     def __init__(self) -> None:
         """Make the ID of this home."""
         self._home = uuid.uuid4().hex
-        self._choices = []
 
-    async def async_step_ready(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Offer another edit or finish the flow."""
-        return self.async_show_menu(step_id="ready", menu_options=["edit", "save"])
-
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Page one, unless there is no MQTT to send with."""
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Require MQTT before selecting entities."""
         if not mqtt.mqtt_config_entry_enabled(self.hass):
             return self.async_abort(reason="mqtt_missing")
-        return await self._pick(user_input)
+        return await self._open() if user_input is None else self._submit(user_input)
 
     def _finish(self, options: dict[str, Any]) -> ConfigFlowResult:
         return self.async_create_entry(
@@ -372,38 +379,18 @@ class TinyDialsConfigFlow(ChoiceForms, ConfigFlow, domain=DOMAIN):
 class TinyDialsOptionsFlow(ChoiceForms, OptionsFlowWithReload):
     """The options."""
 
-    _first_page = "choose"
-    _opened_options: Mapping[str, Any]
+    # Keep the 0.1.3 field and section translation paths on cached pages.
+    _step = "choose"
 
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Start with a private copy, including the latest names and IDs."""
+    async def async_step_init(self, user_input: dict | None = None) -> ConfigFlowResult:
         self._home = self.config_entry.data[DATA_HOME]
         self._opened_options = self.config_entry.options
-        self._word = self._opened_options[CONF_WORD]
-        self._choices = [
-            look_up(self.hass, self._home, choice)[1]
-            for choice in self._opened_options[CONF_ENTITIES]
-        ]
-        self._missing = frozenset(
-            c[CHOICE_ID] for c in self._choices if find(self.hass, self._home, c) is None
-        )
-        if self._missing:
-            labels = await async_get_translations(
-                self.hass, self.hass.config.language, "options", [DOMAIN]
-            )
-            self._missing_label = labels[f"component.{DOMAIN}.options.step.missing.description"]
-        return self.async_show_menu(
-            step_id="init", menu_options=["choose", "edit"] if self._choices else ["choose"]
-        )
+        return await self._open()
 
-    async def async_step_choose(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        return await self._pick(user_input)
-
-    async_step_choose_removed = async_step_choose
+    async def async_step_choose(self, user_input: dict | None = None) -> ConfigFlowResult:
+        if self._settings(self.config_entry.options) != self._settings(self._opened_options):
+            return self.async_abort(reason="options_changed")
+        return self._submit(user_input)
 
     @staticmethod
     def _settings(options: Mapping[str, Any]) -> tuple:
@@ -415,11 +402,9 @@ class TinyDialsOptionsFlow(ChoiceForms, OptionsFlowWithReload):
 
     def _finish(self, options: dict[str, Any]) -> ConfigFlowResult:
         current = self.config_entry.options
-        if self._settings(current) != self._settings(self._opened_options):
-            return self.async_abort(reason="options_changed")
         if current is not self._opened_options:
             latest = {c[CHOICE_ID]: c for c in current[CONF_ENTITIES]}
-            for choice in self._choices:
+            for choice in options[CONF_ENTITIES]:
                 if saved := latest.get(choice[CHOICE_ID]):
                     for key in (CHOICE_LAST_NAME, CHOICE_TYPE, CHOICE_UNIT):
                         if key in saved:

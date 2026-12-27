@@ -1,5 +1,15 @@
 # TinyDials release notes
 
+## 0.1.4
+
+- Setup and Configure share one list. Add entities, edit with the pencil, remove with the
+  bin and drag to reorder. Submit saves everything, including the MQTT first word under Advanced.
+- Existing configurations keep their order and settings. Changing the entity in a saved row
+  or a returned draft turns control off and asks you to check the new device.
+  Errors identify the affected entities and keep the draft available for correction.
+- The editor carries its labels and drawing names in English, Spanish or Italian. Restart
+  Home Assistant after updating. Reload an open page to refresh the surrounding instructions.
+
 ## 0.1.3
 
 **After updating, restart Home Assistant, then reload the browser page or restart the Home
