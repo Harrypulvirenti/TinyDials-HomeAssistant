@@ -4,7 +4,7 @@ from typing import Any
 import uuid
 
 from homeassistant.const import ATTR_FRIENDLY_NAME, STATE_UNAVAILABLE
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant, callback, split_entity_id
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
@@ -13,11 +13,12 @@ from .const import (
     CHOICE_ID,
     CHOICE_LAST_NAME,
     CHOICE_NAME,
+    CHOICE_SHOW_AS,
     CHOICE_TYPE,
     CHOICE_UNIT,
 )
 from .log_limit import warn
-from .reading import Reading, name_of, read
+from .reading import Reading, for_display, name_of, read
 
 type Choice = dict[str, Any]
 type Row = dict[str, Any]
@@ -64,30 +65,35 @@ def look_up(hass: HomeAssistant, home: str, choice: Choice) -> tuple[Row, Choice
     kept = Reading(choice.get(CHOICE_TYPE, "sensor"), choice.get(CHOICE_UNIT))
     name = choice.get(CHOICE_LAST_NAME)
     reading = kept
-    if state is not None:
-        try:
+    domain = split_entity_id(entity_id or choice[CHOICE_ENTITY_ID])[0]
+    kind = choice.get(CHOICE_SHOW_AS)
+    try:
+        if state is not None:
             if name is None or isinstance(state.attributes.get(ATTR_FRIENDLY_NAME), str):
                 name = name_of(state) or name
             # An entity that is not available can have lost its device class and unit.
             if state.state != STATE_UNAVAILABLE or CHOICE_TYPE not in choice:
                 reading = read(hass, state) or Reading("sensor")
-        except Exception as error:  # noqa: BLE001
-            warn(
-                hass, hass.loop.time(),
-                "Could not read %s (%s). It is sent without a state",
-                state.entity_id, type(error).__name__,
-            )
+        # Save the automatic reading separately so the user can reset the drawing offline.
+        shown = for_display(hass, reading, domain, kind, state)
+    except Exception as error:  # noqa: BLE001
+        warn(
+            hass, hass.loop.time(),
+            "Could not read %s (%s). It is sent without a state",
+            entity_id, type(error).__name__,
+        )
+        shown = for_display(hass, kept, domain, kind, None)
     name = name or "–"
 
     row: Row = {
         "id": choice[CHOICE_ID],
         "name": choice.get(CHOICE_NAME) or name,
-        "type": reading.type,
+        "type": shown.type,
     }
-    if reading.unit is not None:
-        row["unit"] = reading.unit
-    if reading.state is not None:
-        row["state"] = reading.state
+    if shown.unit is not None:
+        row["unit"] = shown.unit
+    if shown.state is not None:
+        row["state"] = shown.state
     if choice.get(CHOICE_CONTROL):
         row["control"] = True
 

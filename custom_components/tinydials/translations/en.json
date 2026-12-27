@@ -13,7 +13,7 @@
     "step": {
       "user": {
         "title": "Choose what TinyDials shows",
-        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list. On the next page, tick the lights and switches you want to control.",
+        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list. On the next page, tick the lights and switches you want to control and use “Show as” to change how they appear.",
         "data": {
           "entities": "Entities"
         },
@@ -35,12 +35,18 @@
       },
       "names": {
         "title": "Control and names",
-        "description": "Every name below is optional: a short one fits the widgets better. Leave it empty to use the name from Home Assistant.",
+        "description": "Use “Show as” to choose a drawing for a light, switch or binary sensor. Every name below is optional: a short one fits the widgets better. Leave it empty to use the name from Home Assistant.",
         "data": {
           "control": "May be switched from the widgets"
         },
         "data_description": {
           "control": "Off for everything you do not tick. Never tick a switch for a heater, a lock, a door or anything else that can do harm. If you tick a group, every member can be switched. If you ever give a device without a unique ID the same entity ID as a ticked one had, it takes over the tick."
+        },
+        "sections": {
+          "show_as": {
+            "name": "Show as",
+            "description": "Choose how each entity appears in widgets. A plug can look like a light. This setting never grants control."
+          }
         }
       }
     }
@@ -56,7 +62,7 @@
     "step": {
       "init": {
         "title": "Choose what TinyDials shows",
-        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list. On the next page, tick the lights and switches you want to control.",
+        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list. On the next page, tick the lights and switches you want to control and use “Show as” to change how they appear.",
         "data": {
           "entities": "Entities"
         },
@@ -78,12 +84,18 @@
       },
       "names": {
         "title": "Control and names",
-        "description": "Every name below is optional: a short one fits the widgets better. Leave it empty to use the name from Home Assistant.",
+        "description": "Use “Show as” to choose a drawing for a light, switch or binary sensor. Every name below is optional: a short one fits the widgets better. Leave it empty to use the name from Home Assistant.",
         "data": {
           "control": "May be switched from the widgets"
         },
         "data_description": {
           "control": "Off for everything you do not tick. Never tick a switch for a heater, a lock, a door or anything else that can do harm. If you tick a group, every member can be switched. If you ever give a device without a unique ID the same entity ID as a ticked one had, it takes over the tick."
+        },
+        "sections": {
+          "show_as": {
+            "name": "Show as",
+            "description": "Choose how each entity appears in widgets. A plug can look like a light. This setting never grants control."
+          }
         }
       }
     }
@@ -103,6 +115,19 @@
             "description": "Another Home Assistant is sending on the topic \"{word}\", so this one has stopped sending to your widgets.\n\n**If you use both:** close this window, open the TinyDials integration, choose Configure and enter another first word under Advanced.\n\n**If the other one is gone for good:** press Submit. This one checks the topic again, which takes up to 90 seconds."
           }
         }
+      }
+    }
+  },
+  "selector": {
+    "show_as": {
+      "options": {
+        "automatic": "Automatic",
+        "light": "Light",
+        "switch": "Switch",
+        "door": "Door",
+        "window": "Window",
+        "motion": "Motion",
+        "sensor": "General sensor"
       }
     }
   }

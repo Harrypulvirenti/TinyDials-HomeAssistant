@@ -1,4 +1,4 @@
-"""Setup and options: one list of entities, then ticks and names on one page."""
+"""Setup and options: one list of entities, then controls, display types and names on one page."""
 
 from collections.abc import Iterable
 from typing import Any
@@ -37,6 +37,7 @@ from .const import (
     CHOICE_ID,
     CHOICE_LAST_NAME,
     CHOICE_NAME,
+    CHOICE_SHOW_AS,
     CONF_ENTITIES,
     CONF_WORD,
     DATA_HOME,
@@ -47,9 +48,10 @@ from .const import (
     SWITCHABLE,
     valid_word,
 )
-from .reading import can_choose, clean, device_class_of
+from .reading import can_choose, clean, device_class_of, display_types
 
 SECTION_ADVANCED = "advanced"
+AUTOMATIC = "automatic"
 FIELD_CONTROL = "control"
 
 
@@ -125,7 +127,7 @@ class ChoiceForms(ConfigEntryBaseFlow):
     async def async_step_names(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Page two: ticks for lights and switches, and short names."""
+        """Page two: controls, display types and short names."""
         # Page one deduplicates entity IDs. Friendly names cannot shadow a field
         # or the control selector, and are never used to bind submitted values.
         switchable = [
@@ -134,11 +136,18 @@ class ChoiceForms(ConfigEntryBaseFlow):
             if split_entity_id(choice[CHOICE_ENTITY_ID])[0] in SWITCHABLE
         ]
         if user_input is not None:
+            shown = user_input.get(CHOICE_SHOW_AS, {})
             ticked = user_input.get(FIELD_CONTROL, [])
             for choice in self._choices:
+                entity_id = choice[CHOICE_ENTITY_ID]
+                if entity_id in shown:
+                    if shown[entity_id] == AUTOMATIC:
+                        choice.pop(CHOICE_SHOW_AS, None)
+                    else:
+                        choice[CHOICE_SHOW_AS] = shown[entity_id]
                 choice.pop(CHOICE_NAME, None)
                 choice.pop(CHOICE_CONTROL, None)
-                if name := clean(user_input.get(choice[CHOICE_ENTITY_ID], "")):
+                if name := clean(user_input.get(entity_id, "")):
                     choice[CHOICE_NAME] = name
                 if choice in switchable and choice[CHOICE_ID] in ticked:
                     choice[CHOICE_CONTROL] = True
@@ -166,6 +175,24 @@ class ChoiceForms(ConfigEntryBaseFlow):
                     multiple=True,
                     mode=SelectSelectorMode.LIST,
                 )
+            )
+        displays: dict[Any, Any] = {}
+        for choice in self._choices:
+            entity_id = choice[CHOICE_ENTITY_ID]
+            if types := display_types(split_entity_id(entity_id)[0]):
+                saved = choice.get(CHOICE_SHOW_AS)
+                displays[
+                    probatio.Optional(entity_id, default=saved if saved in types else AUTOMATIC)
+                ] = SelectSelector(
+                    SelectSelectorConfig(
+                        options=[AUTOMATIC, *types],
+                        translation_key=CHOICE_SHOW_AS,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                )
+        if displays:
+            fields[probatio.Optional(CHOICE_SHOW_AS)] = section(
+                probatio.Schema(displays), {"collapsed": len(displays) > 4}
             )
         for choice in self._choices:
             fields[

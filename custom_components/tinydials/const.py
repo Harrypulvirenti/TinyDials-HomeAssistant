@@ -19,6 +19,7 @@ CHOICE_ID = "id"
 CHOICE_ENTITY_ID = "entity_id"
 CHOICE_NAME = "name"  # the user's short name, left out if there is none
 CHOICE_CONTROL = "control"  # true if ticked, otherwise left out
+CHOICE_SHOW_AS = "show_as"  # absent for automatic
 CHOICE_LAST_NAME = "last_name"  # these three draw the row of a deleted entity
 CHOICE_TYPE = "type"
 CHOICE_UNIT = "unit"

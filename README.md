@@ -40,7 +40,14 @@ checks every 48 hours while GitHub stays connected. Restart Home Assistant after
    text, its widget shows no value.
 3. On the next page, check the entity ID before you tick a light or switch for desktop control.
    The ID appears first so you can tell devices with the same name apart. **Nothing is ticked at first.**
-4. Enter optional short names in the fields marked with entity IDs. An empty field keeps the name from Home Assistant.
+4. Use **Show as** to change how an entity appears. The section opens automatically for up to four
+   eligible entities. For longer lists, expand it first. **Automatic** follows Home Assistant.
+   Lights and switches can appear as either a light or a switch. For example, choose **Light** for a plug
+   that powers a lamp. A tap still switches the plug, and only if you ticked it above.
+   Binary sensors can appear as a door, window, motion detector or general sensor.
+   Choose **General sensor** to see Home Assistant’s wording in its language, such as Open or Closed.
+   Other sensors use their device class and unit automatically.
+5. Enter optional short names in the fields marked with entity IDs. An empty field keeps the name from Home Assistant.
 
 To change any of this later, open **Settings → Devices & services → TinyDials** and choose **Configure**.
 Select **Next** to tick the lights and switches you want to control on the second page.

@@ -13,7 +13,7 @@
     "step": {
       "user": {
         "title": "Elige qué muestra TinyDials",
-        "description": "Tus widgets pueden mostrar estas luces, interruptores y sensores. Nada más sale de Home Assistant. Los widgets los ofrecen en el orden de esta lista. En la siguiente página, marca las luces y los interruptores que quieras controlar.",
+        "description": "Tus widgets pueden mostrar estas luces, interruptores y sensores. Nada más sale de Home Assistant. Los widgets los ofrecen en el orden de esta lista. En la siguiente página, marca las luces y los interruptores que quieras controlar y usa «Mostrar como» para cambiar su aspecto.",
         "data": {
           "entities": "Entidades"
         },
@@ -35,12 +35,18 @@
       },
       "names": {
         "title": "Control y nombres",
-        "description": "Todos los nombres de abajo son opcionales: uno corto cabe mejor en los widgets. Déjalo vacío para usar el nombre de Home Assistant.",
+        "description": "Usa «Mostrar como» para elegir el dibujo de una luz, un interruptor o un sensor binario. Todos los nombres de abajo son opcionales: uno corto cabe mejor en los widgets. Déjalo vacío para usar el nombre de Home Assistant.",
         "data": {
           "control": "Se puede encender y apagar desde los widgets"
         },
         "data_description": {
           "control": "Lo que no marques no se puede controlar. No marques nunca el interruptor de un calefactor, una cerradura, una puerta o cualquier otra cosa que pueda causar daños. Si marcas un grupo, se pueden encender y apagar todos sus miembros. Si algún día das a un dispositivo sin ID único el mismo ID de entidad que tenía uno marcado, hereda la marca."
+        },
+        "sections": {
+          "show_as": {
+            "name": "Mostrar como",
+            "description": "Elige cómo se muestra cada entidad en los widgets. Un enchufe puede aparecer como una luz. Esta opción no permite controlar dispositivos."
+          }
         }
       }
     }
@@ -56,7 +62,7 @@
     "step": {
       "init": {
         "title": "Elige qué muestra TinyDials",
-        "description": "Tus widgets pueden mostrar estas luces, interruptores y sensores. Nada más sale de Home Assistant. Los widgets los ofrecen en el orden de esta lista. En la siguiente página, marca las luces y los interruptores que quieras controlar.",
+        "description": "Tus widgets pueden mostrar estas luces, interruptores y sensores. Nada más sale de Home Assistant. Los widgets los ofrecen en el orden de esta lista. En la siguiente página, marca las luces y los interruptores que quieras controlar y usa «Mostrar como» para cambiar su aspecto.",
         "data": {
           "entities": "Entidades"
         },
@@ -78,12 +84,18 @@
       },
       "names": {
         "title": "Control y nombres",
-        "description": "Todos los nombres de abajo son opcionales: uno corto cabe mejor en los widgets. Déjalo vacío para usar el nombre de Home Assistant.",
+        "description": "Usa «Mostrar como» para elegir el dibujo de una luz, un interruptor o un sensor binario. Todos los nombres de abajo son opcionales: uno corto cabe mejor en los widgets. Déjalo vacío para usar el nombre de Home Assistant.",
         "data": {
           "control": "Se puede encender y apagar desde los widgets"
         },
         "data_description": {
           "control": "Lo que no marques no se puede controlar. No marques nunca el interruptor de un calefactor, una cerradura, una puerta o cualquier otra cosa que pueda causar daños. Si marcas un grupo, se pueden encender y apagar todos sus miembros. Si algún día das a un dispositivo sin ID único el mismo ID de entidad que tenía uno marcado, hereda la marca."
+        },
+        "sections": {
+          "show_as": {
+            "name": "Mostrar como",
+            "description": "Elige cómo se muestra cada entidad en los widgets. Un enchufe puede aparecer como una luz. Esta opción no permite controlar dispositivos."
+          }
         }
       }
     }
@@ -103,6 +115,19 @@
             "description": "Otro Home Assistant está enviando en el tema \"{word}\", así que este ha dejado de enviar datos a tus widgets.\n\n**Si usas los dos:** cierra esta ventana, abre la integración TinyDials, elige Configurar y escribe otra primera palabra en Avanzado.\n\n**Si el otro ya no existe:** pulsa Enviar. Este vuelve a comprobar el tema, lo que tarda hasta 90 segundos."
           }
         }
+      }
+    }
+  },
+  "selector": {
+    "show_as": {
+      "options": {
+        "automatic": "Automático",
+        "light": "Luz",
+        "switch": "Interruptor",
+        "door": "Puerta",
+        "window": "Ventana",
+        "motion": "Movimiento",
+        "sensor": "Sensor general"
       }
     }
   }

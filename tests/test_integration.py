@@ -638,3 +638,22 @@ def test_impossible_times_are_expired(at):
     payload = tap().replace(str(START_TIME).encode(), at)
     now = {"retained": False, "sending": True, "now": START_TIME}
     assert judge(payload, allowed={LAMP}, seen=(), **now).result == "expired"
+
+
+@pytest.mark.parametrize("power", ["on", "off"])
+async def test_plug_shown_as_light(world, power):
+    calls = []
+    world.hass.services.async_register("switch", f"turn_{power}", calls.append)
+    world.registry({"switch.plug": LAMP})
+    world.set("switch.plug", "off" if power == "on" else "on", "Lamp")
+    await world.install([
+        {"id": LAMP, "entity_id": "switch.plug", "control": True, "show_as": "light"}
+    ])
+    await world.until(2)
+    assert rows(world)[LAMP]["type"] == "light"
+    world.broker.another_sends(COMMANDS, tap(power=power), retain=False)
+    await world.settle()
+    [call] = calls
+    assert (call.domain, call.service, call.data["entity_id"]) == (
+        "switch", f"turn_{power}", "switch.plug"
+    )

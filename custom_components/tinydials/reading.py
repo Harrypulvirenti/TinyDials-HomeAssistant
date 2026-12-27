@@ -80,6 +80,32 @@ def device_class_of(state: State) -> str | None:
     return device_class if isinstance(device_class, str) else None
 
 
+def display_types(domain: str) -> tuple[str, ...]:
+    """Types the user may select for this domain."""
+    if domain in SWITCHABLE:
+        return SWITCHABLE
+    if domain == "binary_sensor":
+        return ("door", "window", "motion", "sensor")
+    return ()
+
+
+@callback
+def for_display(
+    hass: HomeAssistant, reading: Reading, domain: str, kind: str | None, state: State | None
+) -> Reading:
+    """Apply a compatible drawing without changing the saved automatic reading."""
+    if kind is None or kind not in display_types(domain) or kind == reading.type:
+        return reading
+    if domain == "binary_sensor" and kind == "sensor":
+        text = _shown(hass, state) if state and reading.state is not None else None
+        return Reading(kind, None, text)
+    if domain == "binary_sensor" and reading.type == "sensor":
+        # A translated state like "Wet" cannot drive a door, window or motion drawing.
+        value = state.state if state and reading.state is not None else None
+        return Reading(kind, None, _on_or_off(value))
+    return Reading(kind, reading.unit, reading.state)
+
+
 def can_choose(domain: str, device_class: str | None) -> bool:
     """Whether the user can choose such an entity. Clocks cannot be chosen."""
     return domain in DOMAINS and device_class not in CLOCKS
