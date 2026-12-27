@@ -1,0 +1,28 @@
+{
+  "start": [
+    {"entity": "lamp", "domain": "light", "row": {"name": "Lamp", "type": "light", "state": "off"}},
+    {"entity": "fan", "domain": "switch", "row": {"name": "Fan", "type": "switch", "state": "off"}},
+    {"entity": "door", "domain": "binary_sensor", "row": {"name": "Door", "type": "door", "state": "off"}},
+    {"entity": "leak", "domain": "binary_sensor", "row": {"name": "Leak", "type": "sensor", "state": "Dry"}},
+    {"entity": "power", "domain": "sensor", "row": {"name": "Washer", "type": "power", "unit": "W", "state": "20"}},
+    {"entity": "text", "domain": "sensor", "row": {"name": "Robot", "type": "sensor", "state": "Idle"}}
+  ],
+  "cases": [
+    {"case": "nothing changes, every 30 seconds", "events": [], "until": 60, "sent": [{"t": 30, "changed": {}}, {"t": 60, "changed": {}}]},
+    {"case": "the 30 seconds count from the last message", "events": [{"t": 10, "entity": "lamp", "state": "on"}], "until": 40, "sent": [{"t": 10, "changed": {"lamp": {"state": "on"}}}, {"t": 40, "changed": {}}]},
+    {"case": "a change that leaves the row as it was", "events": [{"t": 10, "entity": "lamp", "state": "off"}, {"t": 11, "entity": "power", "state": "20"}], "until": 30, "sent": [{"t": 30, "changed": {}}]},
+    {"case": "light and switch at once, however often", "events": [{"t": 10, "entity": "lamp", "state": "on"}, {"t": 10.2, "entity": "lamp", "state": "off"}, {"t": 10.3, "entity": "fan", "state": "on"}], "until": 29, "sent": [{"t": 10, "changed": {"lamp": {"state": "on"}}}, {"t": 10.2, "changed": {"lamp": {"state": "off"}}}, {"t": 10.3, "changed": {"fan": {"state": "on"}}}]},
+    {"case": "a light that becomes unavailable at once", "events": [{"t": 10, "entity": "lamp", "state": null}], "until": 29, "sent": [{"t": 10, "changed": {"lamp": {"state": null}}}]},
+    {"case": "other on-and-off sensors at once", "events": [{"t": 3, "entity": "door", "state": "on"}, {"t": 3.5, "entity": "leak", "state": "Wet"}], "until": 29, "sent": [{"t": 3, "changed": {"door": {"state": "on"}}}, {"t": 3.5, "changed": {"leak": {"state": "Wet"}}}]},
+    {"case": "one sensor at most once per second, last state arrives", "events": [{"t": 10, "entity": "door", "state": "on"}, {"t": 10.2, "entity": "door", "state": "off"}, {"t": 10.4, "entity": "door", "state": "on"}, {"t": 10.6, "entity": "door", "state": "off"}], "until": 29, "sent": [{"t": 10, "changed": {"door": {"state": "on"}}}, {"t": 11, "changed": {"door": {"state": "off"}}}]},
+    {"case": "back to the last state within the second", "events": [{"t": 10, "entity": "door", "state": "on"}, {"t": 10.2, "entity": "door", "state": "off"}, {"t": 10.4, "entity": "door", "state": "on"}], "until": 29, "sent": [{"t": 10, "changed": {"door": {"state": "on"}}}]},
+    {"case": "numbers and texts at most every 5 seconds, together", "events": [{"t": 10, "entity": "power", "state": "30"}, {"t": 11, "entity": "power", "state": "40"}, {"t": 12, "entity": "text", "state": "Busy"}, {"t": 13, "entity": "power", "state": "50"}], "until": 29, "sent": [{"t": 10, "changed": {"power": {"state": "30"}}}, {"t": 15, "changed": {"power": {"state": "50"}, "text": {"state": "Busy"}}}]},
+    {"case": "a light carries the numbers that wait", "events": [{"t": 10, "entity": "power", "state": "30"}, {"t": 11, "entity": "power", "state": "40"}, {"t": 12, "entity": "lamp", "state": "on"}, {"t": 13, "entity": "power", "state": "50"}], "until": 29, "sent": [{"t": 10, "changed": {"power": {"state": "30"}}}, {"t": 12, "changed": {"lamp": {"state": "on"}, "power": {"state": "40"}}}, {"t": 17, "changed": {"power": {"state": "50"}}}]},
+    {"case": "a new name goes with the numbers", "events": [{"t": 10, "entity": "power", "state": "30"}, {"t": 11, "entity": "lamp", "name": "Desk"}], "until": 29, "sent": [{"t": 10, "changed": {"power": {"state": "30"}}}, {"t": 15, "changed": {"lamp": {"name": "Desk"}}}]},
+    {"case": "refresh without any change", "events": [{"t": 10, "refresh": true}], "until": 29, "sent": [{"t": 10, "changed": {}}]},
+    {"case": "refreshes at most once per second, together", "events": [{"t": 10, "refresh": true}, {"t": 10.4, "refresh": true}, {"t": 10.7, "refresh": true}], "until": 29, "sent": [{"t": 10, "changed": {}}, {"t": 11, "changed": {}}]},
+    {"case": "another message answers the waiting refresh", "events": [{"t": 10, "refresh": true}, {"t": 10.3, "refresh": true}, {"t": 10.5, "entity": "lamp", "state": "on"}], "until": 29, "sent": [{"t": 10, "changed": {}}, {"t": 10.5, "changed": {"lamp": {"state": "on"}}}]},
+    {"case": "nothing is queued while the broker is away", "events": [{"t": 5, "broker": false}, {"t": 6, "entity": "lamp", "state": "on"}, {"t": 7, "entity": "lamp", "state": "off"}, {"t": 8, "entity": "fan", "state": "on"}, {"t": 50, "broker": true}], "until": 80, "sent": [{"t": 50, "changed": {"fan": {"state": "on"}}}, {"t": 80, "changed": {}}]},
+    {"case": "back on the broker without any change", "events": [{"t": 5, "broker": false}, {"t": 6, "broker": true}], "until": 29, "sent": [{"t": 6, "changed": {}}]}
+  ]
+}

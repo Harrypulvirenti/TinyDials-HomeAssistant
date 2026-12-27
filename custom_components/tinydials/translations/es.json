@@ -1,0 +1,109 @@
+{
+  "config": {
+    "abort": {
+      "mqtt_missing": "TinyDials envía los datos por MQTT. Configura primero la integración MQTT y después vuelve a añadir TinyDials."
+    },
+    "error": {
+      "none": "Elige al menos una entidad.",
+      "too_many": "Elige como máximo {limit} entidades.",
+      "clock": "TinyDials muestra la hora solo en sus widgets de reloj. Quita: {names}",
+      "not_found": "Home Assistant no encuentra: {names}",
+      "word": "La primera palabra, en Avanzado, puede tener hasta 32 letras minúsculas, cifras y guiones, y no puede terminar en -command."
+    },
+    "step": {
+      "user": {
+        "title": "Elige qué muestra TinyDials",
+        "description": "Tus widgets pueden mostrar estas luces, interruptores y sensores. Nada más sale de Home Assistant. Los widgets los ofrecen en el orden de esta lista.",
+        "data": {
+          "entities": "Entidades"
+        },
+        "data_description": {
+          "entities": "Escribe para buscar. Hasta {limit} entidades. No se pueden elegir relojes ni otros sensores que contienen una hora."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avanzado",
+            "description": "No lo cambies, salvo que dos Home Assistant compartan un mismo bróker MQTT.",
+            "data": {
+              "word": "Primera palabra del tema"
+            },
+            "data_description": {
+              "word": "Letras minúsculas, cifras y guiones, hasta 32. Debe ser la misma en la app TinyDials y en las reglas de acceso del bróker."
+            }
+          }
+        }
+      },
+      "names": {
+        "title": "Control y nombres",
+        "description": "Todos los nombres de abajo son opcionales: uno corto cabe mejor en los widgets. Déjalo vacío para usar el nombre de Home Assistant.",
+        "data": {
+          "control": "Se puede encender y apagar desde los widgets"
+        },
+        "data_description": {
+          "control": "Lo que no marques no se puede controlar. No marques nunca el interruptor de un calefactor, una cerradura, una puerta o cualquier otra cosa que pueda causar daños. Si marcas un grupo, se pueden encender y apagar todos sus miembros. Si algún día das a un dispositivo sin ID único el mismo ID de entidad que tenía uno marcado, hereda la marca."
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "none": "Elige al menos una entidad.",
+      "too_many": "Elige como máximo {limit} entidades.",
+      "clock": "TinyDials muestra la hora solo en sus widgets de reloj. Quita: {names}",
+      "not_found": "Home Assistant no encuentra: {names}",
+      "word": "La primera palabra, en Avanzado, puede tener hasta 32 letras minúsculas, cifras y guiones, y no puede terminar en -command."
+    },
+    "step": {
+      "init": {
+        "title": "Elige qué muestra TinyDials",
+        "description": "Tus widgets pueden mostrar estas luces, interruptores y sensores. Nada más sale de Home Assistant. Los widgets los ofrecen en el orden de esta lista.",
+        "data": {
+          "entities": "Entidades"
+        },
+        "data_description": {
+          "entities": "Escribe para buscar. Hasta {limit} entidades. No se pueden elegir relojes ni otros sensores que contienen una hora."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Avanzado",
+            "description": "No lo cambies, salvo que dos Home Assistant compartan un mismo bróker MQTT.",
+            "data": {
+              "word": "Primera palabra del tema"
+            },
+            "data_description": {
+              "word": "Letras minúsculas, cifras y guiones, hasta 32. Debe ser la misma en la app TinyDials y en las reglas de acceso del bróker."
+            }
+          }
+        }
+      },
+      "names": {
+        "title": "Control y nombres",
+        "description": "Todos los nombres de abajo son opcionales: uno corto cabe mejor en los widgets. Déjalo vacío para usar el nombre de Home Assistant.",
+        "data": {
+          "control": "Se puede encender y apagar desde los widgets"
+        },
+        "data_description": {
+          "control": "Lo que no marques no se puede controlar. No marques nunca el interruptor de un calefactor, una cerradura, una puerta o cualquier otra cosa que pueda causar daños. Si marcas un grupo, se pueden encender y apagar todos sus miembros. Si algún día das a un dispositivo sin ID único el mismo ID de entidad que tenía uno marcado, hereda la marca."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "mqtt_not_ready": {
+      "message": "MQTT todavía no está listo."
+    }
+  },
+  "issues": {
+    "topic_taken": {
+      "title": "Otro Home Assistant usa el tema de TinyDials",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Otro Home Assistant usa el tema de TinyDials",
+            "description": "Otro Home Assistant está enviando en el tema \"{word}\", así que este ha dejado de enviar datos a tus widgets.\n\n**Si usas los dos:** cierra esta ventana, abre la integración TinyDials, elige Configurar y escribe otra primera palabra en Avanzado.\n\n**Si el otro ya no existe:** pulsa Enviar. Este vuelve a comprobar el tema, lo que tarda hasta 90 segundos."
+          }
+        }
+      }
+    }
+  }
+}

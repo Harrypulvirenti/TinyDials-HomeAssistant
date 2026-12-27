@@ -1,0 +1,184 @@
+# TinyDials for Home Assistant
+
+Choose which lights, switches and sensors appear in TinyDials on your Mac. You can also let the
+widgets turn selected lights and switches on and off. Home Assistant and the Mac exchange messages
+through an MQTT broker.
+
+**This integration has not been tried on a real Home Assistant yet.** The automated tests use
+Home Assistant 2026.12.3 and a simulated broker.
+
+You need Home Assistant 2026.12 or later, [HACS](https://www.hacs.xyz/docs/use/download/download/)
+and a working [MQTT integration](https://www.home-assistant.io/integrations/mqtt/).
+You also need TinyDials for Mac with Home Assistant widgets. **There is no public release of
+the Mac app with these widgets yet.** Read the warning in step 3 before you give the Mac access to your broker.
+
+## 1. Install through HACS
+
+1. Open HACS in Home Assistant. Open the three-dot menu and select **Custom repositories**.
+2. Paste `https://github.com/Harrypulvirenti/TinyDials-HomeAssistant` into **Repository**.
+   Choose **Integration** as the type and select **Add**.
+3. Find **TinyDials** in HACS, open it and select **Download**. Confirm the download.
+4. Restart Home Assistant under **Settings → System**.
+
+When HACS offers an update, install it under **Settings → System → Updates** and restart Home Assistant.
+
+## 2. Choose what to show
+
+1. **Settings → Devices & services → Add integration**, then search for **TinyDials**.
+2. Pick your entities in the list. Type to search, up to 64. The widgets offer them in this order.
+   You cannot choose timestamp or uptime sensors. If another sensor has a time of day in its
+   text, its widget shows no value.
+3. On the next page, tick the lights and switches you want to switch from the desktop. **Nothing is ticked at first.**
+4. Give short names if you like. An empty field keeps the name from Home Assistant.
+
+To change any of this later, open TinyDials in the same place and choose **Configure**.
+
+> **Think before you tick**
+>
+> - **Never tick a switch for a heater, a lock, a door or anything else that can do harm.** Anyone who has the login of step 3
+>   can switch what is ticked, and a tap cannot be called back. Some brokers allow much more. See step 3.
+> - **A group switches all its members**, also those without a tick. Tick it only if every one of them may be switched.
+> - A few devices have no unique ID in Home Assistant. If you remove a ticked one and give another device its old entity ID,
+>   the new one takes over the tick.
+
+## 3. Make a login for the Mac
+
+Give the Mac its own login. Use an access file to limit it to reading TinyDials messages and sending taps.
+These steps are for the Mosquitto broker app.
+
+> **Mosquitto broker app versions 7.0 through 7.1.3 can ignore the access list.**
+>
+> See the [reported problem](https://github.com/home-assistant/app-mosquitto/issues/5)
+> and [proposed fix](https://github.com/home-assistant/app-mosquitto/pull/6).
+> On affected versions, assume every login can read all messages and send commands to any
+> MQTT device, including locks. Your choices in TinyDials cannot prevent this.
+> If you need restricted access, wait until you can verify that the broker enforces the list.
+> Prepare the file before updating so other devices keep working when enforcement starts.
+
+1. Open **Settings → Apps → Mosquitto broker → Configuration**. Under **Logins**, add
+   `tinydials-mac` with a long, unique password.
+2. Check **customize** and the broker configuration files before restarting. Keep any existing
+   custom folder and settings. If you are setting this up for the first time, enable **customize**
+   with `active: true` and `folder: mosquitto`. Save without restarting.
+3. Look for an `acl_file` directive in the broker configuration, including the files in the custom folder.
+
+   **If you already have an access list**, keep the existing `acl_file` directive. A second
+   directive can replace the first and disable your existing rules. In the file it names,
+   merge just the following permissions for the Mac. Keep the rules for other users.
+
+   ```text
+   user tinydials-mac
+   topic read tinydials/#
+   topic write tinydials-command/#
+   ```
+
+   **Only if there is no `acl_file` directive**, create these two files in the custom folder
+   under `share`. The example uses `mosquitto`. If you use another folder, adjust the path
+   to match. If either filename is taken, choose a new one and make sure `acl_file` names the access list you create.
+
+   `acl.conf`:
+
+   ```text
+   acl_file /share/mosquitto/accesscontrollist
+   ```
+
+   `accesscontrollist`:
+
+   ```text
+   user addons
+   topic readwrite #
+
+   user homeassistant
+   topic readwrite #
+
+   user tinydials-mac
+   topic read tinydials/#
+   topic write tinydials-command/#
+   ```
+
+4. **Check that every other login keeps the permissions it needs.** Add any missing users and their topic rules.
+   - **Home Assistant itself.** **Settings → Devices & services → MQTT**, open the menu with the three dots and choose **Reconfigure**. Read
+     **Username** and close the window without saving. If it is not `homeassistant` or `addons`, add it. Without it, all your MQTT devices would stop.
+   - **The other logins** in the list of step 1.
+   - **Devices and programs with a login of their own**, such as Zigbee2MQTT or a sensor. This can also be the name of a Home Assistant user.
+5. Restart the Mosquitto broker app. Check that your other devices still work. If a device stops working, check its permissions and restart the broker after correcting them.
+
+For a display that only shows and never switches, leave out the line `topic write`. This too has an effect only once the app applies the file.
+
+> **When the broker starts enforcing the list**
+>
+> A missing login can lose access when the broker starts enforcing the file. Check the list
+> before updating. After each update, check your devices and repeat the test below.
+> If something stops working, add any missing permissions and restart the broker.
+
+### Check what the login can do
+
+For an encrypted connection, configure the [Mosquitto broker app](https://github.com/home-assistant/app-mosquitto/blob/HEAD/mosquitto/DOCS.md)
+with a certificate and key. Use a broker name that matches the certificate and make sure your Mac
+trusts it. **Enable TLS in both MQTT Explorer and TinyDials**, normally on port **8883**.
+Adding a certificate still leaves the unencrypted port **1883** open by default.
+
+Without TLS, TinyDials accepts only a local IP address. Anyone on the network could read your
+login and messages. Use this option only on a trusted network. Never expose the broker to the internet.
+
+Use a test topic that no device acts on. Change the example topic below if necessary.
+
+1. Install [MQTT Explorer](https://apps.apple.com/app/mqtt-explorer/id1455214828?mt=12).
+   Enter the broker address as **Host**, select the port and TLS setting above, and use the Mac
+   login from step 3. Connect and look for your first word (normally `tinydials`). If it is missing,
+   check the address, login and first word before continuing.
+2. In Home Assistant, open **Settings → Devices & services → MQTT** and choose the gear. Under **Listen to a topic**, enter `tinydials-check/test` and
+   choose **Start listening**.
+3. In MQTT Explorer, under **Publish**, enter the topic `tinydials-check/test` and the text `from the Mac`. Leave **retain** off and publish. Does the
+   text appear in Home Assistant?
+4. In Home Assistant, under **Publish a packet**, enter the same topic and the text `from home`. Leave **Retain** off and publish. Does `tinydials-check`
+   appear in the list of MQTT Explorer?
+
+| Result | Meaning |
+| --- | --- |
+| **Yes** to one or both | The login has more access than intended. Disconnect the Mac and review the broker settings. |
+| **No** to both | Neither test message arrived. This is consistent with the access list but does not prove that all other topics are blocked. |
+
+Afterwards, delete the connection in MQTT Explorer, because it keeps the password.
+
+### Connect TinyDials on the Mac
+
+Open **Home Assistant** in TinyDials. Enter the broker address without a scheme in **Broker**.
+Set **Use TLS** and **Port** to match MQTT Explorer. For **First word**, enter the same
+word as in the integration, normally `tinydials`. Enter the Mac broker username and password
+and choose **Connect**. Use the dedicated broker login here. Keep your Home Assistant login private.
+
+## If something is wrong
+
+| You see | Do |
+| --- | --- |
+| TinyDials is not in the list of integrations | Check that HACS shows TinyDials as downloaded, then restart Home Assistant. |
+| "Set up the MQTT integration first" | Add MQTT under **Devices & services**, then TinyDials again. |
+| "Another Home Assistant is using the TinyDials topic" under **Repairs** | See below. |
+| Nothing arrives on the Mac | Check the login and the access lines. The log of the Mosquitto app names a refused login. |
+| Other MQTT devices stopped after an update of the Mosquitto app | Their login is probably missing in the access file. See step 3, "When the broker starts enforcing the list". |
+| A tap does nothing | Is it ticked? Is `topic write` there? Home Assistant's log says why it refused a tap: "Refused a message from TinyDials". "expired" can mean the tap arrived late or the Mac and Home Assistant clocks differ. |
+
+**Two Home Assistants on one broker** need two names. In one of them choose **Configure**, open **Advanced** and enter another first
+word, such as `tinydials-cabin`. The Mac's login then needs the two lines for it as well: `topic read tinydials-cabin/#` and
+`topic write tinydials-cabin-command/#`. If the other Home Assistant is gone for good, open the notice under **Repairs** and
+confirm it instead.
+
+## Remove it
+
+1. Under **Settings → Devices & services → TinyDials**, open the three-dot menu and choose
+   **Delete**. The integration clears the retained message only while MQTT is connected and
+   the message belongs to this Home Assistant. If it cannot clear the message, the last readings
+   become **Stale** when updates stop. Disabling the integration also leaves the message in place.
+2. In HACS, open TinyDials, choose **Remove** from the three-dot menu and restart Home Assistant.
+3. In TinyDials on the Mac, open **Home Assistant**. If you saved the login, choose **Forget**.
+   For a temporary login, choose **Disconnect** or quit TinyDials.
+4. Remove `tinydials-mac` from the broker logins and remove its user entry and topic permissions
+   from the access list, including any extra first words you configured. Keep other users’ rules.
+   Restart the Mosquitto broker app.
+
+## Run the tests
+
+Install [uv](https://docs.astral.sh/uv/) and run `./test.sh` from the repository root.
+It downloads Python and the test dependencies on the first run. The examples in
+[`contracts/v1`](contracts/v1) use made-up data. You do not need a running broker.

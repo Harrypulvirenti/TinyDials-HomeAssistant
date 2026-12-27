@@ -1,0 +1,21 @@
+{
+  "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b",
+  "at": 1766770000.25,
+  "entities": [
+    {"id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "name": "Desk lamp", "type": "light", "state": "on", "control": true},
+    {"id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "name": "Fan", "type": "switch", "state": "off", "control": true},
+    {"id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3", "name": "Hall light", "type": "light", "state": "off"},
+    {"id": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4", "name": "Living room", "type": "temperature", "unit": "°C", "state": "22.5"},
+    {"id": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5", "name": "Bathroom", "type": "humidity", "unit": "%", "state": "58"},
+    {"id": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6", "name": "Office air", "type": "air_quality", "unit": "μg/m³", "state": "12.4"},
+    {"id": "07070707070707070707070707070707", "name": "Washer", "type": "power", "unit": "kW", "state": "2.35"},
+    {"id": "18181818181818181818181818181818", "name": "House today", "type": "energy", "unit": "kWh", "state": "8.6"},
+    {"id": "29292929292929292929292929292929", "name": "Door lock", "type": "battery", "unit": "%", "state": "81"},
+    {"id": "3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a", "name": "Front door", "type": "door", "state": "off"},
+    {"id": "4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b", "name": "Kitchen window", "type": "window", "state": "on"},
+    {"id": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c", "name": "Hallway", "type": "motion", "state": "off"},
+    {"id": "6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d", "name": "Laundry floor", "type": "sensor", "state": "Dry"},
+    {"id": "7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e", "name": "Garden soil", "type": "humidity", "unit": "%"},
+    {"id": "6dbb85f9f3c45afd882ae0022f05378c", "name": "Next sun event", "type": "sensor", "state": "Sunrise"}
+  ]
+}

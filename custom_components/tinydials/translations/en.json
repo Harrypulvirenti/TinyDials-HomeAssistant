@@ -1,0 +1,109 @@
+{
+  "config": {
+    "abort": {
+      "mqtt_missing": "TinyDials sends through MQTT. Set up the MQTT integration first, then add TinyDials again."
+    },
+    "error": {
+      "none": "Choose at least one entity.",
+      "too_many": "Choose at most {limit} entities.",
+      "clock": "TinyDials shows the time only in its clock widgets. Please remove: {names}",
+      "not_found": "Home Assistant cannot find these: {names}",
+      "word": "The first word under Advanced can have up to 32 small letters, digits and hyphens, and cannot end in -command."
+    },
+    "step": {
+      "user": {
+        "title": "Choose what TinyDials shows",
+        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list.",
+        "data": {
+          "entities": "Entities"
+        },
+        "data_description": {
+          "entities": "Type to search. Up to {limit} entities. Clocks and other sensors that hold a time cannot be chosen."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "Leave this alone unless two Home Assistants share one MQTT broker.",
+            "data": {
+              "word": "First word of the topic"
+            },
+            "data_description": {
+              "word": "Small letters, digits and hyphens, up to 32. It must be the same in the TinyDials app and in the access rules of the broker."
+            }
+          }
+        }
+      },
+      "names": {
+        "title": "Control and names",
+        "description": "Every name below is optional: a short one fits the widgets better. Leave it empty to use the name from Home Assistant.",
+        "data": {
+          "control": "May be switched from the widgets"
+        },
+        "data_description": {
+          "control": "Off for everything you do not tick. Never tick a switch for a heater, a lock, a door or anything else that can do harm. If you tick a group, every member can be switched. If you ever give a device without a unique ID the same entity ID as a ticked one had, it takes over the tick."
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "none": "Choose at least one entity.",
+      "too_many": "Choose at most {limit} entities.",
+      "clock": "TinyDials shows the time only in its clock widgets. Please remove: {names}",
+      "not_found": "Home Assistant cannot find these: {names}",
+      "word": "The first word under Advanced can have up to 32 small letters, digits and hyphens, and cannot end in -command."
+    },
+    "step": {
+      "init": {
+        "title": "Choose what TinyDials shows",
+        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list.",
+        "data": {
+          "entities": "Entities"
+        },
+        "data_description": {
+          "entities": "Type to search. Up to {limit} entities. Clocks and other sensors that hold a time cannot be chosen."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "Leave this alone unless two Home Assistants share one MQTT broker.",
+            "data": {
+              "word": "First word of the topic"
+            },
+            "data_description": {
+              "word": "Small letters, digits and hyphens, up to 32. It must be the same in the TinyDials app and in the access rules of the broker."
+            }
+          }
+        }
+      },
+      "names": {
+        "title": "Control and names",
+        "description": "Every name below is optional: a short one fits the widgets better. Leave it empty to use the name from Home Assistant.",
+        "data": {
+          "control": "May be switched from the widgets"
+        },
+        "data_description": {
+          "control": "Off for everything you do not tick. Never tick a switch for a heater, a lock, a door or anything else that can do harm. If you tick a group, every member can be switched. If you ever give a device without a unique ID the same entity ID as a ticked one had, it takes over the tick."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "mqtt_not_ready": {
+      "message": "MQTT is not ready yet."
+    }
+  },
+  "issues": {
+    "topic_taken": {
+      "title": "Another Home Assistant is using the TinyDials topic",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Another Home Assistant is using the TinyDials topic",
+            "description": "Another Home Assistant is sending on the topic \"{word}\", so this one has stopped sending to your widgets.\n\n**If you use both:** close this window, open the TinyDials integration, choose Configure and enter another first word under Advanced.\n\n**If the other one is gone for good:** press Submit. This one checks the topic again, which takes up to 90 seconds."
+          }
+        }
+      }
+    }
+  }
+}

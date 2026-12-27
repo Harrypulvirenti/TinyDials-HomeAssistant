@@ -1,0 +1,58 @@
+{
+  "topics": [
+    {"case": "default", "word": "tinydials", "home": "tinydials/1/home", "command": "tinydials-command/1/set", "access": ["topic read tinydials/#", "topic write tinydials-command/#"]},
+    {"case": "second Home Assistant", "word": "tinydials-cabin", "home": "tinydials-cabin/1/home", "command": "tinydials-cabin-command/1/set", "access": ["topic read tinydials-cabin/#", "topic write tinydials-cabin-command/#"]},
+    {"case": "32 characters", "word": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "home": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/1/home", "command": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-command/1/set", "access": ["topic read xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/#", "topic write xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-command/#"]},
+    {"case": "33 characters", "word": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "home": null, "command": null, "access": null},
+    {"case": "nothing", "word": "", "home": null, "command": null, "access": null},
+    {"case": "capital letter", "word": "Tinydials", "home": null, "command": null, "access": null},
+    {"case": "two levels", "word": "home/tinydials", "home": null, "command": null, "access": null},
+    {"case": "wildcard", "word": "#", "home": null, "command": null, "access": null},
+    {"case": "command topic of another word", "word": "tinydials-command", "home": null, "command": null, "access": null}
+  ],
+  "start": [
+    {"case": "empty topic", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "kept": null, "later": [], "result": "send", "after": 2},
+    {"case": "own message is there", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "kept": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "later": [], "result": "send", "after": 0},
+    {"case": "another home, nothing live for 90 seconds", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "kept": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a", "later": [], "result": "send", "after": 90},
+    {"case": "another home, live after 89 seconds", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "kept": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a", "later": [{"t": 89, "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}], "result": "blocked", "after": 89},
+    {"case": "another home, live within the first 2 seconds", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "kept": null, "later": [{"t": 1, "home": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0"}], "result": "blocked", "after": 1},
+    {"case": "message that cannot be read, nothing live", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "kept": "unreadable", "later": [], "result": "send", "after": 90},
+    {"case": "live message that cannot be read", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "kept": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a", "later": [{"t": 20, "home": "unreadable"}], "result": "blocked", "after": 20},
+    {"case": "another home clears the topic", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "kept": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a", "later": [{"t": 10, "home": null}], "result": "send", "after": 10}
+  ],
+  "sending": [
+    {"case": "own message comes back", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "sees": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "result": "go on"},
+    {"case": "another home with a larger ID", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "sees": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0", "result": "go on"},
+    {"case": "another home with a smaller ID", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "sees": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a", "result": "start again"},
+    {"case": "message that cannot be read", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "sees": "unreadable", "result": "go on"},
+    {"case": "somebody cleared the topic", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "sees": null, "result": "go on"}
+  ],
+  "courses": [
+    {"case": "two send, the larger stops and ends blocked", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "sending", "stopped_by": [], "events": [{"t": 0, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}, {"t": 30, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}, {"t": 60, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}, {"t": 90, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}, {"t": 120, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}], "until": 600, "states": [{"t": 0, "is": "checking"}, {"t": 30, "is": "blocked"}], "remembers": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"]},
+    {"case": "two send, its own message comes back after it stopped", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "sending", "stopped_by": [], "events": [{"t": 0, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}, {"t": 0.1, "is": "live", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b"}, {"t": 30, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}], "until": 600, "states": [{"t": 0, "is": "checking"}, {"t": 30, "is": "blocked"}], "remembers": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"]},
+    {"case": "two send, the smaller goes on", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "sending", "stopped_by": [], "events": [{"t": 0, "is": "live", "home": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0"}, {"t": 30, "is": "live", "home": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0"}], "until": 600, "states": [], "remembers": []},
+    {"case": "two send, the other falls silent", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "sending", "stopped_by": [], "events": [{"t": 0, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}], "until": 600, "states": [{"t": 0, "is": "checking"}, {"t": 90, "is": "blocked"}], "remembers": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"]},
+    {"case": "late confirmation, another home is running", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "sending", "stopped_by": [], "events": [{"t": 0, "is": "connected"}, {"t": 8, "is": "confirmed"}, {"t": 8, "is": "kept", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}, {"t": 25, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}], "until": 600, "states": [{"t": 0, "is": "checking"}, {"t": 25, "is": "blocked"}], "remembers": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"]},
+    {"case": "late confirmation, empty topic", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "checking", "stopped_by": [], "events": [{"t": 0, "is": "connected"}, {"t": 8, "is": "confirmed"}], "until": 600, "states": [{"t": 10, "is": "sending"}], "remembers": []},
+    {"case": "no confirmation", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "checking", "stopped_by": [], "events": [{"t": 0, "is": "connected"}], "until": 600, "states": [], "remembers": []},
+    {"case": "blocked, the broker is back long before the other home", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "blocked", "stopped_by": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"], "events": [{"t": 1, "is": "connected"}, {"t": 2, "is": "confirmed"}, {"t": 2, "is": "kept", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}, {"t": 200, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}], "until": 600, "states": [{"t": 1, "is": "checking"}, {"t": 92, "is": "blocked"}], "remembers": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"]},
+    {"case": "blocked, the broker is back and has lost its messages", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "blocked", "stopped_by": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"], "events": [{"t": 1, "is": "connected"}, {"t": 2, "is": "confirmed"}], "until": 600, "states": [{"t": 1, "is": "checking"}, {"t": 4, "is": "blocked"}], "remembers": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"]},
+    {"case": "blocked, its own message is the kept one", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "blocked", "stopped_by": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"], "events": [{"t": 1, "is": "connected"}, {"t": 2, "is": "confirmed"}, {"t": 2, "is": "kept", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b"}], "until": 600, "states": [{"t": 1, "is": "checking"}, {"t": 2, "is": "blocked"}], "remembers": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"]},
+    {"case": "blocked, the kept message is of a home it never saw live", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "blocked", "stopped_by": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"], "events": [{"t": 1, "is": "connected"}, {"t": 2, "is": "confirmed"}, {"t": 2, "is": "kept", "home": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0"}], "until": 600, "states": [{"t": 1, "is": "checking"}, {"t": 92, "is": "sending"}], "remembers": []},
+    {"case": "blocked by a message that cannot be read, then the broker is back", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "blocked", "stopped_by": ["unreadable"], "events": [{"t": 1, "is": "connected"}, {"t": 2, "is": "confirmed"}, {"t": 2, "is": "kept", "home": "unreadable"}], "until": 600, "states": [{"t": 1, "is": "checking"}, {"t": 92, "is": "blocked"}], "remembers": ["unreadable"]},
+    {"case": "blocked, the user confirms and the other home is gone", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "blocked", "stopped_by": [], "events": [{"t": 0, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}, {"t": 200, "is": "repaired"}], "until": 600, "states": [{"t": 200, "is": "checking"}, {"t": 290, "is": "sending"}], "remembers": []},
+    {"case": "blocked, the user confirms but the other home is live", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "blocked", "stopped_by": [], "events": [{"t": 0, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}, {"t": 200, "is": "repaired"}, {"t": 210, "is": "live", "home": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"}], "until": 600, "states": [{"t": 200, "is": "checking"}, {"t": 210, "is": "blocked"}], "remembers": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"]},
+    {"case": "blocked, the user confirms on an empty topic", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "blocked", "stopped_by": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"], "events": [{"t": 1, "is": "connected"}, {"t": 2, "is": "confirmed"}, {"t": 200, "is": "repaired"}], "until": 600, "states": [{"t": 1, "is": "checking"}, {"t": 4, "is": "blocked"}, {"t": 200, "is": "checking"}, {"t": 202, "is": "sending"}], "remembers": []},
+    {"case": "blocked, the other home clears the topic", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "begins": "blocked", "stopped_by": ["1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"], "events": [{"t": 50, "is": "live", "home": null}], "until": 600, "states": [{"t": 50, "is": "sending"}], "remembers": []}
+  ],
+  "clearing": [
+    {"case": "removed, own message", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "why": "removed", "holds": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "connected": true, "result": "clear"},
+    {"case": "removed while blocked by another home", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "why": "removed", "holds": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a", "connected": true, "result": "leave"},
+    {"case": "removed, message that cannot be read", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "why": "removed", "holds": "unreadable", "connected": true, "result": "leave"},
+    {"case": "removed, topic is empty", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "why": "removed", "holds": null, "connected": true, "result": "leave"},
+    {"case": "removed, broker away", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "why": "removed", "holds": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "connected": false, "result": "leave"},
+    {"case": "new first word", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "why": "word", "holds": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "connected": true, "result": "clear"},
+    {"case": "new first word, old topic of another home", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "why": "word", "holds": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a", "connected": true, "result": "leave"},
+    {"case": "new first word, broker away", "home": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "why": "word", "holds": "7c1e4b0a5d2f4e6f9a3b8c7d6e5f4a3b", "connected": false, "result": "later"}
+  ]
+}
