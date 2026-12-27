@@ -9,7 +9,7 @@
       "clock": "TinyDials shows the time only in its clock widgets. Please remove: {names}",
       "not_found": "Home Assistant cannot find these: {names}",
       "word": "The first word under Advanced can have up to 32 small letters, digits and hyphens, and cannot end in -command.",
-      "conflict": "Choose Automatic, Light or Switch, or turn off control to use this drawing.",
+      "conflict": "Choose Automatic, Light, Switch or a shutter button, or turn off control.",
       "duplicate": "Listed more than once",
       "changed": "The entity changed. Reopen this form and check your selection",
       "invalid": "Check the entity, name, drawing and control setting",
@@ -47,7 +47,7 @@
       "clock": "TinyDials shows the time only in its clock widgets. Please remove: {names}",
       "not_found": "Home Assistant cannot find these: {names}",
       "word": "The first word under Advanced can have up to 32 small letters, digits and hyphens, and cannot end in -command.",
-      "conflict": "Choose Automatic, Light or Switch, or turn off control to use this drawing.",
+      "conflict": "Choose Automatic, Light, Switch or a shutter button, or turn off control.",
       "duplicate": "Listed more than once",
       "changed": "The entity changed. Reopen this form and check your selection",
       "invalid": "Check the entity, name, drawing and control setting",
@@ -108,7 +108,9 @@
         "door": "Door",
         "window": "Window",
         "motion": "Motion",
-        "sensor": "General sensor"
+        "sensor": "General sensor",
+        "shutter_up": "Shutter up",
+        "shutter_down": "Shutter down"
       }
     },
     "row": {
@@ -122,7 +124,7 @@
         },
         "show_as": {
           "name": "Show as",
-          "description": "Use Automatic for ordinary sensors. Binary sensors are read-only."
+          "description": "Use Automatic for ordinary sensors. Binary sensors are read-only. Only switches can use shutter buttons. Each button only switches on and is meant for a momentary switch."
         },
         "control": {
           "name": "Allow control from widgets",

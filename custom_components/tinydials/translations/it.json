@@ -9,7 +9,7 @@
       "clock": "TinyDials mostra l'ora solo nei suoi widget orologio. Togli: {names}",
       "not_found": "Home Assistant non trova: {names}",
       "word": "La prima parola, in Avanzate, può avere al massimo 32 lettere minuscole, cifre e trattini, e non può finire con -command.",
-      "conflict": "Scegli Automatico, Luce o Interruttore oppure disattiva il controllo per usare questo disegno.",
+      "conflict": "Scegli Automatico, Luce, Interruttore o un pulsante per tapparelle, oppure disattiva il controllo.",
       "duplicate": "Entità ripetuta",
       "changed": "L’entità è cambiata. Riapri il modulo e controlla la selezione",
       "invalid": "Controlla entità, nome, disegno e controllo",
@@ -47,7 +47,7 @@
       "clock": "TinyDials mostra l'ora solo nei suoi widget orologio. Togli: {names}",
       "not_found": "Home Assistant non trova: {names}",
       "word": "La prima parola, in Avanzate, può avere al massimo 32 lettere minuscole, cifre e trattini, e non può finire con -command.",
-      "conflict": "Scegli Automatico, Luce o Interruttore oppure disattiva il controllo per usare questo disegno.",
+      "conflict": "Scegli Automatico, Luce, Interruttore o un pulsante per tapparelle, oppure disattiva il controllo.",
       "duplicate": "Entità ripetuta",
       "changed": "L’entità è cambiata. Riapri il modulo e controlla la selezione",
       "invalid": "Controlla entità, nome, disegno e controllo",
@@ -108,7 +108,9 @@
         "door": "Porta",
         "window": "Finestra",
         "motion": "Movimento",
-        "sensor": "Sensore generico"
+        "sensor": "Sensore generico",
+        "shutter_up": "Alza tapparella",
+        "shutter_down": "Abbassa tapparella"
       }
     },
     "row": {
@@ -122,7 +124,7 @@
         },
         "show_as": {
           "name": "Mostra come",
-          "description": "Usa Automatico per i sensori normali. I sensori binari sono di sola lettura."
+          "description": "Usa Automatico per i sensori normali. I sensori binari sono di sola lettura. Solo gli interruttori possono usare i pulsanti per tapparelle. Ogni pulsante invia solo il comando di accensione ed è pensato per un interruttore momentaneo."
         },
         "control": {
           "name": "Consenti il controllo dai widget",

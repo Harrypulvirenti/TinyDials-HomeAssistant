@@ -47,6 +47,7 @@ from .const import (
     DOMAIN,
     DOMAINS,
     MAX_ENTITIES,
+    SHUTTERS,
     SWITCHABLE,
     valid_word,
 )
@@ -135,7 +136,7 @@ class ChoiceForms(ConfigEntryBaseFlow):
         }
         self._drawings = {
             key: labels[f"component.{DOMAIN}.selector.show_as.options.{key}"]
-            for key in (AUTOMATIC, *display_types("light"))
+            for key in (AUTOMATIC, *display_types("switch"))
         }
         # A future translation collision must not pick a drawing by insertion order.
         self._kinds: dict[str, str | None] = {}
@@ -276,8 +277,8 @@ class ChoiceForms(ConfigEntryBaseFlow):
         if control and (missing or row_id in self._without_state or state is None):
             if not permits_control(choice):
                 return "missing"
-            control = kind in (AUTOMATIC, *SWITCHABLE)
-        if control and kind not in (AUTOMATIC, *SWITCHABLE):
+            control = kind in (AUTOMATIC, *SWITCHABLE, *SHUTTERS)
+        if control and kind not in (AUTOMATIC, *SWITCHABLE, *SHUTTERS):
             return "conflict"
 
         for key in (CHOICE_NAME, CHOICE_SHOW_AS, CHOICE_CONTROL):

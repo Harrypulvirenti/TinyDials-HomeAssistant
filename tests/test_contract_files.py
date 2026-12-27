@@ -34,6 +34,8 @@ IN_HOME_ASSISTANT = {
     "5c": ("binary_sensor.hall", "off", {"device_class": "motion"}),
     "6d": ("binary_sensor.laundry", "off", {"device_class": "moisture"}),
     "7e": ("sensor.soil", "unavailable", {"device_class": "humidity", "unit_of_measurement": "%"}),
+    "81": ("switch.up", "off", {}),
+    "82": ("switch.down", "on", {}),
     None: ("sensor.sun_next_event", "Sunrise", {}),
 }
 
@@ -51,6 +53,8 @@ async def install_home(world):
     ):
         world.set(entity, state, row["name"], icon="mdi:secret", **attributes)
         choice = {"id": row["id"], "entity_id": entity}
+        if row["type"].startswith("shutter_"):
+            choice["show_as"] = row["type"]
         choices.append(choice | ({"control": True} if row.get("control") else {}))
     return await world.install(choices)
 
@@ -326,7 +330,8 @@ def test_commands(case):
         allowed={r["id"] for r in HOME_MESSAGE["entities"] if r.get("control")},
         seen=case.get("seen", ()),
     )
-    assert answer.result == case["result"]
+    # The envelope is valid. The live target check below enforces on-only drawings.
+    assert answer.result == case.get("envelope", case["result"])
     if answer.result == "accepted":
         tap = json.loads(case["payload"])
         assert (answer.entity, answer.power) == (tap["entity"], tap["power"])

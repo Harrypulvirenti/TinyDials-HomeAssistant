@@ -346,7 +346,7 @@ def test_languages():
                 assert text != english[key], f"{language}{key}"
 
 
-DRAWINGS = ["light", "switch", "door", "window", "motion", "sensor"]
+DRAWINGS = ["shutter_up", "shutter_down", "light", "switch", "door", "window", "motion", "sensor"]
 
 
 @pytest.mark.parametrize("domain", ["light", "switch", "binary_sensor", "sensor"])
@@ -366,7 +366,10 @@ async def test_show_as_matrix(world, domain, kind, control):
         ]
     )
     result = await step(flows, await begin(world), data)
-    if (control and (not switchable or kind not in ("automatic", "light", "switch"))) or (
+    shutter = kind in ("shutter_up", "shutter_down")
+    if (shutter and domain != "switch") or (
+        control and (not switchable or kind not in ("automatic", "light", "switch") and not shutter)
+    ) or (
         domain == "sensor" and kind != "automatic"
     ):
         assert entity in result["errors"]["base"]
@@ -386,7 +389,9 @@ async def test_show_as_matrix(world, domain, kind, control):
         assert known["type"] == automatic
         assert row.get("control", False) is control
         assert "unit" not in row
-        if value in ("unknown", "unavailable"):
+        if shutter:
+            assert row["state"] == ("ready" if value in ("on", "off") else "unavailable")
+        elif value in ("unknown", "unavailable"):
             assert "state" not in row
         else:
             assert row["state"].lower() == value
@@ -458,6 +463,8 @@ def test_show_as_texts(language):
 
     assert set(texts["selector"]["show_as"]["options"]) == {
         "automatic",
+        "shutter_up",
+        "shutter_down",
         "light",
         "switch",
         "door",
@@ -491,6 +498,20 @@ async def test_show_as_binary_states(world, device_class, opened, closed):
         general, specific = world.broker.homes[-1].body["entities"]
         assert (specific["type"], specific.get("state")) == (drawing, value if text else None)
         assert (general["type"], general.get("state")) == ("sensor", text)
+
+
+async def test_switch_tick_survives_shutter_selection(house):
+    entry = await set_up(house, ["switch.fan"], {FAN: {"control": True}})
+    await house.until(2)
+    for label, key in [("Shutter up", "shutter_up"), ("Shutter down", "shutter_down")]:
+        form = await choose(house)
+        rows = suggested(form)["entities"]
+        assert rows[0]["control"] is True
+        rows[0]["show_as"] = label
+        await step(house.hass.config_entries.options, form, page_one(rows))
+        await house.settle()
+        saved = entry.options["entities"][0]
+        assert (saved["id"], saved["show_as"], saved["control"]) == (FAN, key, True)
 
 
 @pytest.mark.parametrize("drawing", [None, "light", "door"])

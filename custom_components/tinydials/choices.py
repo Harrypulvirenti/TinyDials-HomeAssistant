@@ -16,6 +16,7 @@ from .const import (
     CHOICE_SHOW_AS,
     CHOICE_TYPE,
     CHOICE_UNIT,
+    SHUTTERS,
     SWITCHABLE,
 )
 from .log_limit import warn
@@ -28,10 +29,11 @@ type Row = dict[str, Any]
 def permits_control(choice: Choice) -> bool:
     """A saved tick needs both a switchable device and a switchable drawing."""
     domain = split_entity_id(choice[CHOICE_ENTITY_ID])[0]
+    drawing = choice.get(CHOICE_SHOW_AS, domain)
     return (
         choice.get(CHOICE_CONTROL) is True
         and domain in SWITCHABLE
-        and choice.get(CHOICE_SHOW_AS, domain) in SWITCHABLE
+        and (drawing in SWITCHABLE or domain == "switch" and drawing in SHUTTERS)
     )
 
 
@@ -109,7 +111,7 @@ def look_up(hass: HomeAssistant, home: str, choice: Choice) -> tuple[Row, Choice
         entity_id is not None
         and domain in SWITCHABLE
         and permits_control(choice)
-        and shown.type in SWITCHABLE
+        and shown.type in (*SWITCHABLE, *SHUTTERS)
         and shown.unit is None
     ):
         row["control"] = True

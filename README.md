@@ -45,8 +45,12 @@ configured language. The surrounding page follows your frontend language.
    Home Assistant names. Two rows can look alike. Check the Entity field before editing.
 4. **Show as** starts at **Automatic**. Lights, switches and binary sensors also offer Light,
    Switch, Door, Window, Motion and General sensor. Other sensors need Automatic.
+   Only switches can use **Shutter up** or **Shutter down**. Choose a separate momentary
+   switch for each direction. A tap only switches on, even if the switch still reads on.
+   The device must release itself and handle opposing requests safely. The Mac ignores
+   repeat taps on the same button for one second. Pending says nothing about movement.
 5. Control starts off. **Allow control from widgets** works only for lights and switches
-   with Automatic, Light or Switch selected. Check the safety advice below before enabling it.
+   with Automatic, Light, Switch or a compatible shutter button selected. Check the safety advice below before enabling it.
    If you change Entity in a row the server has seen, Submit turns control off and asks
    you to check the new device. Turn control on again only if you intend to switch it.
    For a newly added row, check the selected device and switch before the first Submit.

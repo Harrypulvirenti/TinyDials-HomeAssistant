@@ -24,6 +24,7 @@ CHOICE_LAST_NAME = "last_name"  # these three draw the row of a deleted entity
 CHOICE_TYPE = "type"
 CHOICE_UNIT = "unit"
 
+SHUTTERS = ("shutter_up", "shutter_down")
 SWITCHABLE = ("light", "switch")
 DOMAINS = (*SWITCHABLE, "sensor", "binary_sensor")
 

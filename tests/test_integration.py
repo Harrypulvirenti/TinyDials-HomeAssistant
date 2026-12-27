@@ -641,6 +641,39 @@ def test_impossible_times_are_expired(at):
     assert judge(payload, allowed={LAMP}, seen=(), **now).result == "expired"
 
 
+async def test_shutter_rechecks_live_target(world):
+    calls = []
+    for service in ("turn_on", "turn_off"):
+        world.hass.services.async_register("switch", service, calls.append)
+    world.registry({"switch.plug": LAMP})
+    world.set("switch.plug", "on", "Office")
+    entry = await world.install([
+        {"id": LAMP, "entity_id": "switch.plug", "control": True}
+    ])
+    await world.until(2)
+    choice = dict(entry.options["entities"][0], show_as="shutter_up")
+    world.hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "entities": [choice]}
+    )
+    # An old off offer must fail even before the reload.
+    world.broker.another_sends(COMMANDS, tap(power="off"), retain=False)
+    await world.settle()
+    assert not calls
+    await world.hass.config_entries.async_reload(entry.entry_id)
+    await world.settle()
+    world.set("switch.plug", "unavailable")
+    world.broker.another_sends(COMMANDS, tap(2), retain=False)
+    await world.settle()
+    assert not calls
+    assert rows(world)[LAMP]["state"] == "unavailable"
+    world.set("switch.plug", "on")
+    await world.settle()
+    for number in (3, 4):
+        world.broker.another_sends(COMMANDS, tap(number), retain=False)
+        await world.settle()
+    assert [call.service for call in calls] == ["turn_on", "turn_on"]
+
+
 @pytest.mark.parametrize("power", ["on", "off"])
 async def test_plug_shown_as_light(world, power):
     calls = []

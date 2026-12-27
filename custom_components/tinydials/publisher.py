@@ -41,6 +41,7 @@ from .const import (
     MAX_CALLS,
     MAX_REQUESTS,
     REMEMBER_REQUESTS,
+    SHUTTERS,
     command_topic,
     home_topic,
 )
@@ -202,7 +203,7 @@ class Publisher:
         if len(seen) >= MAX_REQUESTS or len(self._active) >= MAX_CALLS:
             self._refuse("busy")
             return
-        entity_id = self._target(answer.entity)
+        entity_id = self._target(answer)
         if entity_id is None:
             self._refuse(command.NOT_ALLOWED)
             return
@@ -221,16 +222,18 @@ class Publisher:
     def _refuse(self, reason: str) -> None:
         warn(self._hass, self._clock.now(), "Refused a message from TinyDials: %s", reason)
 
-    def _target(self, key: str) -> str | None:
+    def _target(self, answer: command.Answer) -> str | None:
         """Resolve the stable ID against current options, even before a pending reload."""
         options = self._entry.options
         if self._stopped or self._owner.state != SENDING or options[CONF_WORD] != self._word:
             return None
         for choice in options[CONF_ENTITIES]:
-            if choice[CHOICE_ID] == key:
+            if choice[CHOICE_ID] == answer.entity:
                 # Recompute the very same row used for publication. The device
                 # or its effective drawing may have changed since the last send.
                 row, known = look_up(self._hass, self._home, choice)
+                if row["type"] in SHUTTERS and (answer.power != "on" or row.get("state") != "ready"):
+                    return None
                 return known[CHOICE_ENTITY_ID] if row.get("control") else None
         return None
 
@@ -248,7 +251,7 @@ class Publisher:
 
         deadline = self._clock.call_at(self._clock.now() + CALL_TIMEOUT, expire)
         try:
-            if answer.entity not in self._allowed or self._target(answer.entity) != entity_id:
+            if answer.entity not in self._allowed or self._target(answer) != entity_id:
                 self._refuse(command.NOT_ALLOWED)
                 return
             await self._hass.services.async_call(
@@ -275,7 +278,7 @@ class Publisher:
             and state is not None
             and call.entity_id == state.entity_id
             and call.answer.power == state.state
-            and self._target(call.answer.entity) == state.entity_id
+            and self._target(call.answer) == state.entity_id
         ):
             call.waiting = False
 

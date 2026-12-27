@@ -18,7 +18,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_translate_state
 from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
 
-from .const import DOMAINS, MAX_TEXT, MAX_UNIT, SWITCHABLE
+from .const import DOMAINS, MAX_TEXT, MAX_UNIT, SHUTTERS, SWITCHABLE
 
 CLOCKS = ("timestamp", "uptime")
 BINARY = {
@@ -83,7 +83,8 @@ def device_class_of(state: State) -> str | None:
 def display_types(domain: str) -> tuple[str, ...]:
     """Types the user may select for this domain."""
     if domain in (*SWITCHABLE, "binary_sensor"):
-        return (*SWITCHABLE, "door", "window", "motion", "sensor")
+        common = (*SWITCHABLE, "door", "window", "motion", "sensor")
+        return common + SHUTTERS if domain == "switch" else common
     return ()
 
 
@@ -99,6 +100,8 @@ def for_display(
         return Reading(kind, None, text)
     # A translated state like "Wet" cannot drive an on/off drawing.
     value = state.state if state and reading.state is not None else None
+    if kind in SHUTTERS:
+        return Reading(kind, None, "ready" if value in ("on", "off") else "unavailable")
     return Reading(kind, None, _on_or_off(value))
 
 

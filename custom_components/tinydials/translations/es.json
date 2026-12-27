@@ -9,7 +9,7 @@
       "clock": "TinyDials muestra la hora solo en sus widgets de reloj. Quita: {names}",
       "not_found": "Home Assistant no encuentra: {names}",
       "word": "La primera palabra, en Avanzado, puede tener hasta 32 letras minúsculas, cifras y guiones, y no puede terminar en -command.",
-      "conflict": "Elige Automático, Luz o Interruptor, o desactiva el control para usar este dibujo.",
+      "conflict": "Elige Automático, Luz, Interruptor o un botón de persiana, o desactiva el control.",
       "duplicate": "Entidad repetida",
       "changed": "La entidad ha cambiado. Vuelve a abrir el formulario y comprueba la selección",
       "invalid": "Comprueba la entidad, el nombre, el dibujo y el control",
@@ -47,7 +47,7 @@
       "clock": "TinyDials muestra la hora solo en sus widgets de reloj. Quita: {names}",
       "not_found": "Home Assistant no encuentra: {names}",
       "word": "La primera palabra, en Avanzado, puede tener hasta 32 letras minúsculas, cifras y guiones, y no puede terminar en -command.",
-      "conflict": "Elige Automático, Luz o Interruptor, o desactiva el control para usar este dibujo.",
+      "conflict": "Elige Automático, Luz, Interruptor o un botón de persiana, o desactiva el control.",
       "duplicate": "Entidad repetida",
       "changed": "La entidad ha cambiado. Vuelve a abrir el formulario y comprueba la selección",
       "invalid": "Comprueba la entidad, el nombre, el dibujo y el control",
@@ -108,7 +108,9 @@
         "door": "Puerta",
         "window": "Ventana",
         "motion": "Movimiento",
-        "sensor": "Sensor general"
+        "sensor": "Sensor general",
+        "shutter_up": "Subir persiana",
+        "shutter_down": "Bajar persiana"
       }
     },
     "row": {
@@ -122,7 +124,7 @@
         },
         "show_as": {
           "name": "Mostrar como",
-          "description": "Usa Automático para los sensores normales. Los sensores binarios son de solo lectura."
+          "description": "Usa Automático para los sensores normales. Los sensores binarios son de solo lectura. Solo los interruptores admiten botones de persiana. Cada botón solo envía la orden de encendido y está pensado para un interruptor momentáneo."
         },
         "control": {
           "name": "Permitir el control desde los widgets",

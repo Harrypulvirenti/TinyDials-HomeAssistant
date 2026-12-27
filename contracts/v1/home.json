@@ -16,6 +16,8 @@
     {"id": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c", "name": "Hallway", "type": "motion", "state": "off"},
     {"id": "6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d", "name": "Laundry floor", "type": "sensor", "state": "Dry"},
     {"id": "7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e", "name": "Garden soil", "type": "humidity", "unit": "%"},
+    {"id": "81818181818181818181818181818181", "name": "Office", "type": "shutter_up", "state": "ready", "control": true},
+    {"id": "82828282828282828282828282828282", "name": "Office", "type": "shutter_down", "state": "ready", "control": true},
     {"id": "6dbb85f9f3c45afd882ae0022f05378c", "name": "Next sun event", "type": "sensor", "state": "Sunrise"}
   ]
 }
