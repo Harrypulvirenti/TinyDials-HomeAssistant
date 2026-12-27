@@ -16,12 +16,23 @@ from .const import (
     CHOICE_SHOW_AS,
     CHOICE_TYPE,
     CHOICE_UNIT,
+    SWITCHABLE,
 )
 from .log_limit import warn
 from .reading import Reading, for_display, name_of, read
 
 type Choice = dict[str, Any]
 type Row = dict[str, Any]
+
+
+def permits_control(choice: Choice) -> bool:
+    """A saved tick needs both a switchable device and a switchable drawing."""
+    domain = split_entity_id(choice[CHOICE_ENTITY_ID])[0]
+    return (
+        choice.get(CHOICE_CONTROL) is True
+        and domain in SWITCHABLE
+        and choice.get(CHOICE_SHOW_AS, domain) in SWITCHABLE
+    )
 
 
 def _id_outside_registry(home: str, entity_id: str) -> str:
@@ -94,7 +105,13 @@ def look_up(hass: HomeAssistant, home: str, choice: Choice) -> tuple[Row, Choice
         row["unit"] = shown.unit
     if shown.state is not None:
         row["state"] = shown.state
-    if choice.get(CHOICE_CONTROL):
+    if (
+        entity_id is not None
+        and domain in SWITCHABLE
+        and permits_control(choice)
+        and shown.type in SWITCHABLE
+        and shown.unit is None
+    ):
         row["control"] = True
 
     known: Choice = {
@@ -103,6 +120,8 @@ def look_up(hass: HomeAssistant, home: str, choice: Choice) -> tuple[Row, Choice
         CHOICE_LAST_NAME: name,
         CHOICE_TYPE: reading.type,
     }
+    if not permits_control(choice):
+        known.pop(CHOICE_CONTROL, None)
     known.pop(CHOICE_UNIT, None)
     # Without a value there is no kilowatt, and it would change with every reading.
     if unit := "W" if reading.type == "power" else reading.unit:

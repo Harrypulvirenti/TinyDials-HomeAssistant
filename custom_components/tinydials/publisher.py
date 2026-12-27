@@ -25,11 +25,10 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util.hass_dict import HassKey
 
 from . import command
-from .choices import Choice, Row, find, look_up
+from .choices import Choice, Row, look_up
 from .clock import Clock
 from .const import (
     CALL_TIMEOUT,
-    CHOICE_CONTROL,
     CHOICE_ENTITY_ID,
     CHOICE_ID,
     CONF_ENTITIES,
@@ -42,7 +41,6 @@ from .const import (
     MAX_CALLS,
     MAX_REQUESTS,
     REMEMBER_REQUESTS,
-    SWITCHABLE,
     command_topic,
     home_topic,
 )
@@ -85,7 +83,7 @@ class Publisher:
             choice[CHOICE_ID]: dict(choice) for choice in entry.options[CONF_ENTITIES]
         }
         self._saved: list[Choice] = entry.options[CONF_ENTITIES]
-        self._allowed = {key for key, choice in self._choices.items() if choice.get(CHOICE_CONTROL)}
+        self._allowed: set[str] = set()
         self._seen = hass.data.setdefault(SEEN, OrderedDict())
         self._active = hass.data.setdefault(ACTIVE, set())
         self._rows: dict[str, Row] = {}
@@ -229,10 +227,11 @@ class Publisher:
         if self._stopped or self._owner.state != SENDING or options[CONF_WORD] != self._word:
             return None
         for choice in options[CONF_ENTITIES]:
-            if choice[CHOICE_ID] == key and choice.get(CHOICE_CONTROL):
-                entity_id = find(self._hass, self._home, choice)
-                if entity_id and split_entity_id(entity_id)[0] in SWITCHABLE:
-                    return entity_id
+            if choice[CHOICE_ID] == key:
+                # Recompute the very same row used for publication. The device
+                # or its effective drawing may have changed since the last send.
+                row, known = look_up(self._hass, self._home, choice)
+                return known[CHOICE_ENTITY_ID] if row.get("control") else None
         return None
 
     async def _switch(self, call: SwitchCall) -> None:
@@ -249,7 +248,7 @@ class Publisher:
 
         deadline = self._clock.call_at(self._clock.now() + CALL_TIMEOUT, expire)
         try:
-            if self._target(answer.entity) != entity_id:
+            if answer.entity not in self._allowed or self._target(answer.entity) != entity_id:
                 self._refuse(command.NOT_ALLOWED)
                 return
             await self._hass.services.async_call(
@@ -393,15 +392,19 @@ class Publisher:
             "at": round(self._clock.time(), 3),
             "entities": list(self._rows.values()),
         }
+        # Revoke immediately. Newly controllable drawings wait until the
+        # corresponding message has passed through the MQTT client.
+        allowed = {key for key, row in self._rows.items() if row.get("control")}
+        self._allowed.intersection_update(allowed)
         self._schedule.sent(now, self._rows)
         self._sending_now = True
         self._entry.async_create_background_task(
             self._hass,
-            self._async_send(message),
+            self._async_send(message, allowed),
             f"{DOMAIN} home message",
         )
 
-    async def _async_send(self, message: dict[str, Any]) -> None:
+    async def _async_send(self, message: dict[str, Any], allowed: set[str]) -> None:
         """Wait for the confirmation, 10 seconds at most. Never sent a second time.
 
         Whatever happens here, the next message is planned. Only `stop` ends that.
@@ -414,6 +417,7 @@ class Publisher:
                 qos=1,
                 retain=True,
             )
+            self._allowed = allowed
         except Exception as error:  # noqa: BLE001
             warn(
                 self._hass, self._clock.now(),

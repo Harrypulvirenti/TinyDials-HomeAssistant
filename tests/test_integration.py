@@ -390,7 +390,7 @@ async def test_deleted_and_back_under_another_name(world, switched):
     registry.async_remove("light.desk")
     world.hass.states.async_remove("light.desk")
     await world.settle()
-    gone = {"id": LAMP, "name": "Desk lamp", "type": "light", "control": True}
+    gone = {"id": LAMP, "name": "Desk lamp", "type": "light"}
     assert world.broker.last["Desk lamp"] == gone
     world.broker.another_sends(COMMANDS, tap(), retain=False)
     await world.settle()
@@ -409,6 +409,7 @@ async def test_deleted_and_back_under_another_name(world, switched):
     world.set(back.entity_id, "on", "Desk lamp")
     await world.settle()
     assert world.broker.last["Desk lamp"]["state"] == "on"
+    assert world.broker.last["Desk lamp"]["control"] is True
 
 
 async def test_deleted_measurement_keeps_its_type_and_unit(world):
@@ -657,3 +658,63 @@ async def test_plug_shown_as_light(world, power):
     assert (call.domain, call.service, call.data["entity_id"]) == (
         "switch", f"turn_{power}", "switch.plug"
     )
+
+
+@pytest.mark.parametrize("kind", ["door", "window", "motion", "sensor", "other"])
+async def test_conflicting_saved_control(world, switched, kind):
+    entry = await world.lamp()
+    await world.until(2)
+    choice = dict(entry.options["entities"][0], show_as=kind)
+    world.hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "entities": [choice]}
+    )
+    world.broker.another_sends(COMMANDS, tap(), retain=False)
+    await world.settle()
+    assert not switched
+    await world.hass.config_entries.async_reload(entry.entry_id)
+    await world.settle()
+    assert "control" not in world.broker.last["Desk lamp"]
+    world.broker.another_sends(COMMANDS, tap(2), retain=False)
+    await world.settle()
+    assert not switched
+
+
+@pytest.mark.parametrize("recover", [False, True])
+async def test_no_tap_for_published_fallback(world, switched, recover):
+    await world.lamp()
+    world.set("light.desk", "off", device_class="timestamp")
+    await world.until(2)
+    assert rows(world)[LAMP]["type"] == "sensor"
+    assert "control" not in rows(world)[LAMP]
+    if recover:
+        # A light drawing again, but no new state to trigger an immediate send.
+        world.set("light.desk", "unknown", device_class=None)
+        await world.settle()
+        assert rows(world)[LAMP]["type"] == "sensor"
+    world.broker.another_sends(COMMANDS, tap(), retain=False)
+    await world.settle()
+    assert not switched
+
+
+async def test_failed_publish_cannot_enable_control(world, switched, monkeypatch):
+    await world.lamp()
+    world.set("light.desk", "off", device_class="timestamp")
+    await world.until(2)
+    assert rows(world)[LAMP]["type"] == "sensor"
+
+    async def fail(*args, **kwargs):
+        raise ValueError("not sent")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mqtt, "async_publish", fail)
+        world.set("light.desk", "off", device_class=None)
+        await world.settle()
+        world.broker.another_sends(COMMANDS, tap(), retain=False)
+        await world.settle()
+        assert rows(world)[LAMP]["type"] == "sensor"
+        assert not switched
+    await world.until(32)
+    assert rows(world)[LAMP]["control"] is True
+    world.broker.another_sends(COMMANDS, tap(2, at=32), retain=False)
+    await world.settle()
+    assert len(switched) == 1

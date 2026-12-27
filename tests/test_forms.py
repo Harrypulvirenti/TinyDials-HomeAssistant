@@ -8,7 +8,7 @@ import uuid
 from homeassistant.components import mqtt
 from homeassistant.components.repairs import DOMAIN as REPAIRS
 from homeassistant.config_entries import SOURCE_USER
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
 import probatio
@@ -47,13 +47,28 @@ def page_one(entities, word="tinydials"):
     return {"entities": entities, "advanced": {"word": word}}
 
 
-async def set_up(world, entities, page_two):
-    """Both pages of the setup."""
+async def step(flows, form, data):
+    if isinstance(data, str):
+        data = {"next_step_id": data}
+    return await flows.async_configure(form["flow_id"], data)
+
+
+async def editor(flows, menu, key=None):
+    form = await step(flows, menu, "edit")
+    if key is not None:
+        form = await step(flows, form, {"entity": key})
+    assert form["step_id"] in ("details", "binary", "missing")
+    return form
+
+
+async def set_up(world, entities, edits):
     flows = world.hass.config_entries.flow
-    form = await begin(world)
-    form = await flows.async_configure(form["flow_id"], page_one(entities))
-    assert form["step_id"] == "names"
-    result = await flows.async_configure(form["flow_id"], page_two)
+    menu = await step(flows, await begin(world), page_one(entities))
+    assert menu["menu_options"] == ["edit", "save"]
+    for key, fields in edits.items():
+        form = await editor(flows, menu, key if len(entities) > 1 else None)
+        menu = await step(flows, form, fields)
+    result = await step(flows, menu, "save")
     assert result["type"] is FlowResultType.CREATE_ENTRY
     world.entry = result["result"]
     await world.settle()
@@ -61,9 +76,14 @@ async def set_up(world, entities, page_two):
 
 
 async def open_options(world):
-    form = await world.hass.config_entries.options.async_init(world.entry.entry_id)
-    assert form["step_id"] == "init"
-    return form
+    flows = world.hass.config_entries.options
+    menu = await flows.async_init(world.entry.entry_id)
+    assert menu["menu_options"] == ["choose", "edit"]
+    return menu
+
+
+async def choose(world):
+    return await step(world.hass.config_entries.options, await open_options(world), "choose")
 
 
 def suggested(form) -> dict:
@@ -80,7 +100,7 @@ async def test_setup(house):
     entry = await set_up(
         house,
         ["sensor.living", "light.desk", "switch.fan"],
-        {"control": [LAMP], "sensor.living": "  Lounge ", "switch.fan": " "},
+        {LAMP: {"control": True}, TEMPERATURE: {"name": "  Lounge "}, FAN: {"name": " "}},
     )
     assert re.fullmatch("[0-9a-f]{32}", entry.data["home"])
     assert uuid.UUID(hex=entry.data["home"]).version == 4
@@ -97,7 +117,8 @@ async def test_nothing_is_ticked_at_first(house):
     form = await house.hass.config_entries.flow.async_configure(
         form["flow_id"], page_one(["light.desk", "switch.fan"])
     )
-    assert suggested(form) == {"control": [], "show_as": None, "light.desk": "", "switch.fan": ""}
+    form = await editor(house.hass.config_entries.flow, form, LAMP)
+    assert suggested(form) == {"name": "", "show_as": "automatic", "control": False}
 
 
 async def test_thirty_entities_take_two_pages(house):
@@ -149,25 +170,31 @@ async def test_refused_choices(house, entities, word, errors, names):
     form = await house.hass.config_entries.flow.async_configure(
         form["flow_id"], page_one(["light.desk"])
     )
-    assert form["step_id"] == "names"
+    assert form["step_id"] == "ready"
 
 
 async def test_options(house):
     entry = await set_up(
-        house, ["light.desk", "switch.fan"], {"control": [LAMP, FAN], "light.desk": "Desk"}
+        house, ["light.desk", "switch.fan"],
+        {LAMP: {"control": True, "name": "Desk"}, FAN: {"control": True}},
     )
     await house.until(2)
-    form = await open_options(house)
+    form = await choose(house)
     assert suggested(form)["entities"] == ["light.desk", "switch.fan"]
     options = house.hass.config_entries.options
-    form = await options.async_configure(
-        form["flow_id"], page_one(["switch.fan", "light.desk", "sensor.living"])
-    )
-    assert suggested(form) == {
-        "control": [FAN, LAMP], "show_as": None, "switch.fan": "", "light.desk": "Desk", "sensor.living": "",
-    }
-    # Clearing a name and a tick.
-    result = await options.async_configure(form["flow_id"], {"control": [LAMP]})
+    await step(options, form, page_one(["switch.fan", "light.desk", "sensor.living"]))
+    await house.settle()
+    menu = await open_options(house)
+    form = await editor(options, menu, FAN)
+    assert suggested(form)["control"] is True
+    menu = await step(options, form, {"control": False})
+    assert menu["menu_options"] == ["edit", "save"]
+    form = await editor(options, menu, LAMP)
+    assert suggested(form)["name"] == "Desk"
+    menu = await step(options, form, {"name": "", "control": True})
+    assert entry.options["entities"][0]["control"]
+    assert entry.options["entities"][1]["name"] == "Desk"
+    result = await step(options, menu, "save")
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await house.settle()
     assert [
@@ -188,13 +215,12 @@ async def test_options(house):
 async def test_odd_attributes_in_both_forms(house, attributes):
     house.hass.states.async_set("sensor.living", "21", attributes)
     entry = await set_up(house, ["sensor.living", "light.desk"], {})
-    form = await open_options(house)
+    form = await choose(house)
     options = house.hass.config_entries.options
     form = await options.async_configure(
         form["flow_id"], page_one(["light.desk", "sensor.living"])
     )
-    assert list(suggested(form)) == ["control", "show_as", "light.desk", "sensor.living"]
-    await options.async_configure(form["flow_id"], {})
+    assert form["type"] is FlowResultType.CREATE_ENTRY
     assert [c["entity_id"] for c in entry.options["entities"]] == [
         "light.desk",
         "sensor.living",
@@ -235,13 +261,14 @@ async def test_same_names_can_be_told_apart(house):
     form = await house.hass.config_entries.flow.async_configure(
         form["flow_id"], page_one(["light.desk", "switch.fan"])
     )
-    assert set(suggested(form)) == {
-        "control", "show_as", "light.desk", "switch.fan",
-    }
+    form = await step(house.hass.config_entries.flow, form, "edit")
+    labels = form["data_schema"].schema["entity"].config["options"]
+    assert labels == [{"value": LAMP, "label": "Desk lamp (light.desk)"},
+                      {"value": FAN, "label": "Desk lamp (switch.fan)"}]
 
 
 async def test_renamed_entity_keeps_its_name_and_tick_in_the_options(house):
-    entry = await set_up(house, ["light.desk"], {"control": [LAMP], "light.desk": "Desk"})
+    entry = await set_up(house, ["light.desk"], {LAMP: {"control": True, "name": "Desk"}})
     registry = er.async_get(house.hass)
     registry.async_update_entity("light.desk", new_entity_id="light.office")
     house.hass.states.async_remove("light.desk")
@@ -249,40 +276,38 @@ async def test_renamed_entity_keeps_its_name_and_tick_in_the_options(house):
     # Another light takes the old name.
     other = registry.async_get_or_create("light", "x", "x", suggested_object_id="desk")
     house.set("light.desk", "on", "Intruder")
-    form = await open_options(house)
+    form = await choose(house)
     assert suggested(form)["entities"] == ["light.office"]
     form = await house.hass.config_entries.options.async_configure(
         form["flow_id"], page_one(["light.office", "light.desk"])
     )
-    assert suggested(form) == {"control": [LAMP], "show_as": None, "light.office": "Desk", "light.desk": ""}
-    await house.hass.config_entries.options.async_configure(
-        form["flow_id"], {"control": [LAMP], "light.office": "Desk"}
-    )
+    assert form["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["entities"][0]["name"] == "Desk"
     await house.settle()
     ticks = {c["id"]: c.get("control") for c in entry.options["entities"]}
     assert ticks == {LAMP: True, other.id: None}
 
 
 async def test_deleted_entity_in_the_options(house):
-    entry = await set_up(house, ["light.desk", "switch.fan"], {"control": [LAMP]})
+    entry = await set_up(house, ["light.desk", "switch.fan"], {LAMP: {"control": True}})
     registry = er.async_get(house.hass)
     registry.async_remove("light.desk")
     house.hass.states.async_remove("light.desk")
     await house.settle()
-    form = await open_options(house)
+    form = await choose(house)
     assert suggested(form)["entities"] == ["light.desk", "switch.fan"]
     options = house.hass.config_entries.options
     form = await options.async_configure(
         form["flow_id"], page_one(["light.desk", "switch.fan"])
     )
-    await options.async_configure(form["flow_id"], {"control": [LAMP]})
+    assert form["type"] is FlowResultType.CREATE_ENTRY
     await house.settle()
     assert [choice["id"] for choice in entry.options["entities"]] == [LAMP, FAN]
 
     # Its name now belongs to a light nobody chose: saving must not choose that one.
     registry.async_get_or_create("light", "x", "x", suggested_object_id="desk")
     house.set("light.desk", "on", "Intruder")
-    form = await open_options(house)
+    form = await choose(house)
     assert suggested(form)["entities"] == ["switch.fan"]
 
 
@@ -339,13 +364,21 @@ def test_languages():
 @pytest.mark.parametrize("language", TEXTS)
 def test_every_page_and_error_has_a_text(language):
     texts = TEXTS[language]
-    for flow, first in (("config", "user"), ("options", "init")):
-        assert set(texts[flow]["error"]) == {"none", "too_many", "clock", "not_found", "word"}
-        assert set(texts[flow]["step"]) == {first, "names"}
-        page = texts[flow]["step"][first]
-        assert set(page["data"]) == {"entities"}
-        assert set(page["sections"]["advanced"]["data"]) == {"word"}
-    assert set(texts["config"]["abort"]) == {"mqtt_missing"}
+    for flow, first, menu in (("config", "user", "ready"), ("options", "choose", "init")):
+        assert set(texts[flow]["error"]) == {"none", "too_many", "clock", "not_found", "word", "conflict"}
+        pages = texts[flow]["step"]
+        expected = {first, menu, "edit", "details", "binary", "again"}
+        if flow == "options":
+            expected.update({"missing", "choose_removed"})
+            warning = pages["choose_removed"]
+            assert "{removed}" in warning["description"]
+            assert {**warning, "description": pages[first]["description"]} == pages[first]
+        assert set(pages) == expected
+        assert set(pages[first]["sections"]["advanced"]["data"]) == {"word"}
+        assert set(pages[menu]["menu_options"]) == {"edit", "save" if flow == "config" else "choose"}
+        assert set(pages["again"]["menu_options"]) == {"edit", "save"}
+        assert set(pages["details"]["data"]) == {"name", "show_as", "control"}
+    assert set(texts["config"]["abort"]) == {"mqtt_missing", "entity_changed"}
 
 
 async def test_misleading_names(house):
@@ -356,18 +389,12 @@ async def test_misleading_names(house):
     flows = house.hass.config_entries.flow
     form = await begin(house)
     form = await flows.async_configure(form["flow_id"], page_one(entities))
-    assert set(suggested(form)) == {"control", "show_as", *entities}
-    control = form["data_schema"].schema["control"]
-    labels = [option["label"] for option in control.config["options"]]
-    assert labels == ["light.desk — Desk lamp", "switch.fan — Desk lamp", "light.other — controllight.desk"]
-    result = await flows.async_configure(
-        form["flow_id"], {"control": [FAN], "light.desk": "Desk", "sensor.living": "Room"}
-    )
-    house.entry = result["result"]
-    await house.settle()
-    assert [(c.get("name"), c.get("control")) for c in house.entry.options["entities"]] == [
-        ("Desk", None), (None, True), ("Room", None), (None, None)
-    ]
+    picker = await step(flows, form, "edit")
+    labels = [o["label"] for o in picker["data_schema"].schema["entity"].config["options"]]
+    assert labels == ["Desk lamp (light.desk)", "Desk lamp (switch.fan)",
+                      "Desk lamp (sensor.living)", "other (light.other)"]
+    with pytest.raises(probatio.Invalid):
+        picker["data_schema"]({"entity": "Desk lamp"})
 
 
 async def test_clock_error_identifies_each_entity(house):
@@ -386,73 +413,80 @@ async def test_first_page_has_next(house):
     assert setup["last_step"] is False
     house.hass.config_entries.flow.async_abort(setup["flow_id"])
     await house.lamp()
-    assert (await open_options(house))["last_step"] is False
+    assert (await choose(house))["last_step"] is True
 
 
-@pytest.mark.parametrize("language, hint", [
-    ("en", "On the next page, tick the lights and switches you want to control"),
-    ("es", "En la siguiente página, marca las luces y los interruptores que quieras controlar"),
-    ("it", "Nella pagina successiva, seleziona le luci e gli interruttori che vuoi controllare"),
-])
-def test_control_hint_on_both_first_pages(language, hint):
-    for flow, page in (("config", "user"), ("options", "init")):
-        assert hint in TEXTS[language][flow]["step"][page]["description"]
+DRAWINGS = ["light", "switch", "door", "window", "motion", "sensor"]
 
 
-DISPLAY_CASES = [
-    ("light", "light", ["light", "switch"]),
-    ("switch", "switch", ["light", "switch"]),
-    ("binary_sensor", "window", ["door", "window", "motion", "sensor"]),
-    ("sensor", "temperature", []),
-]
-
-
-@pytest.mark.parametrize("domain,automatic,allowed", DISPLAY_CASES)
-async def test_show_as_matrix(world, domain, automatic, allowed):
+@pytest.mark.parametrize("domain", ["light", "switch", "binary_sensor", "sensor"])
+@pytest.mark.parametrize("kind", ["automatic", *DRAWINGS])
+@pytest.mark.parametrize("control", [False, True])
+async def test_show_as_matrix(world, domain, kind, control):
     entity = f"{domain}.example"
     world.registry({entity: LAMP})
-    if domain == "sensor":
-        world.set(entity, "21", device_class="temperature", unit_of_measurement="°C")
-    else:
-        world.set(entity, "on", device_class="window")
-    form = await begin(world)
-    form = await world.hass.config_entries.flow.async_configure(
-        form["flow_id"], page_one([entity])
-    )
+    world.set(entity, "on", "Example")
+    flows = world.hass.config_entries.flow
+    menu = await step(flows, await begin(world), page_one([entity]))
+    form = await editor(flows, menu)
     schema = form["data_schema"]
-    if allowed:
-        group = schema.schema["show_as"]
-        assert not group.options["collapsed"]
-        assert group({}) == {entity: "automatic"}
-        assert group.schema.schema[entity].config["options"] == ["automatic", *allowed]
-    else:
-        assert "show_as" not in schema.schema
-
-    choice = {"entity_id": entity, "id": LAMP}
-    home = "ff" * 16
-    base, _ = choices.look_up(world.hass, home, choice)
-    assert base["type"] == automatic
-    for kind in ("automatic", "light", "switch", "door", "window", "motion", "sensor",
-                 "temperature", "humidity", "power", "energy", "battery", "air_quality", "other"):
-        data = {"show_as": {entity: kind}}
-        if kind in allowed or (allowed and kind == "automatic"):
-            assert schema(data)["show_as"] == data["show_as"]
-        else:
-            with pytest.raises(probatio.Invalid):
-                schema(data)
-        row, known = choices.look_up(world.hass, home, {**choice, "show_as": kind})
-        expected = {**base, "type": kind if kind in allowed else automatic}
-        if domain == "binary_sensor" and kind == "sensor":
-            expected["state"] = "Open"
-        assert row == expected
+    switchable = domain in ("light", "switch")
+    assert ("control" in schema.schema) == switchable
+    assert ("show_as" in schema.schema) == (domain != "sensor")
+    data = {}
+    if domain != "sensor" or kind != "automatic":
+        data["show_as"] = kind
+    if switchable or control:
+        data["control"] = control
+    if (control and not switchable) or (domain == "sensor" and kind != "automatic"):
+        with pytest.raises(probatio.Invalid):
+            schema(data)
+        return
+    if domain != "sensor":
+        assert schema.schema["show_as"].config["options"] == ["automatic", *DRAWINGS]
+        with pytest.raises(probatio.Invalid):
+            schema({"show_as": "temperature"})
+    result = await step(flows, form, data)
+    if control and kind not in ("automatic", "light", "switch"):
+        assert result["errors"] == {"control": "conflict"}
+        assert suggested(result)["control"] and suggested(result)["show_as"] == kind
+        return
+    entry = (await step(flows, result, "save"))["result"]
+    world.entry = entry
+    await world.settle()
+    choice = entry.options["entities"][0]
+    assert choice.get("show_as") == (None if kind == "automatic" else kind)
+    automatic = domain if switchable else "sensor"
+    for value in ("on", "off", "unknown", "unavailable"):
+        world.set(entity, value)
+        row, known = choices.look_up(world.hass, entry.data["home"], choice)
+        assert row["type"] == (automatic if kind == "automatic" else kind)
         assert known["type"] == automatic
+        assert row.get("control", False) is control
+        assert "unit" not in row
+        if value in ("unknown", "unavailable"):
+            assert "state" not in row
+        else:
+            assert row["state"].lower() == value
+
+
+async def test_conflict_retry_and_cancel(house):
+    entry = await set_up(house, ["light.desk"], {LAMP: {"control": True}})
+    options = house.hass.config_entries.options
+    form = await editor(options, await open_options(house))
+    form = await step(options, form, {"name": "Desk", "show_as": "window", "control": True})
+    assert suggested(form)["name"] == "Desk"
+    menu = await step(options, form, {"name": "Desk", "show_as": "window", "control": False})
+    options.async_abort(menu["flow_id"])
+    assert entry.options["entities"][0]["control"]
+    assert "show_as" not in entry.options["entities"][0]
 
 
 async def test_show_as_round_trip(world):
     entity = "switch.plug"
     world.registry({entity: FAN})
     world.set(entity, "on", "Lamp")
-    entry = await set_up(world, [entity], {"show_as": {entity: "light"}})
+    entry = await set_up(world, [entity], {FAN: {"show_as": "light"}})
     await world.until(2)
     assert world.broker.last["Lamp"] == {"id": FAN, "name": "Lamp", "state": "on", "type": "light"}
     registry = er.async_get(world.hass)
@@ -468,10 +502,10 @@ async def test_show_as_round_trip(world):
     await world.settle()
     assert world.broker.last["Lamp"]["type"] == "light"
     options = world.hass.config_entries.options
-    form = await open_options(world)
-    form = await options.async_configure(form["flow_id"], page_one(["switch.new"]))
-    assert form["data_schema"].schema["show_as"]({}) == {"switch.new": "light"}
-    await options.async_configure(form["flow_id"], {"show_as": {"switch.new": "automatic"}})
+    form = await editor(options, await open_options(world))
+    assert suggested(form)["show_as"] == "light"
+    menu = await step(options, form, {"show_as": "automatic"})
+    await step(options, menu, "save")
     await world.settle()
     assert "show_as" not in entry.options["entities"][0]
     assert world.broker.last["Lamp"]["type"] == "switch"
@@ -481,7 +515,8 @@ async def test_show_as_full_page(world):
     entities = [f"binary_sensor.s{i}" for i in range(64)]
     for entity in entities:
         world.set(entity, "on", device_class="moisture")
-    entry = await set_up(world, entities, {"show_as": {entities[-1]: "motion"}})
+    world.registry({entities[-1]: FAN})
+    entry = await set_up(world, entities, {FAN: {"show_as": "motion"}})
     await world.until(2)
     rows = world.broker.homes[-1].body["entities"]
     assert len(rows) == 64
@@ -494,28 +529,11 @@ async def test_show_as_full_page(world):
 @pytest.mark.parametrize("language", TEXTS)
 def test_show_as_texts(language):
     texts = TEXTS[language]
-    for flow, first in (("config", "user"), ("options", "init")):
-        pages = texts[flow]["step"]
-        label = pages["names"]["sections"]["show_as"]["name"]
-        assert label in pages[first]["description"].split(". ")[-1]
-        assert label in pages["names"]["description"]
+    for flow in ("config", "options"):
+        assert texts[flow]["step"]["details"]["data"]["show_as"]
     assert set(texts["selector"]["show_as"]["options"]) == {
         "automatic", "light", "switch", "door", "window", "motion", "sensor"
     }
-
-
-@pytest.mark.parametrize("count,collapsed", [(4, False), (5, True)])
-async def test_show_as_section_counts_only_eligible_entities(house, count, collapsed):
-    entities = [f"binary_sensor.s{i}" for i in range(count)]
-    for entity in entities:
-        house.set(entity, "on")
-    form = await begin(house)
-    form = await house.hass.config_entries.flow.async_configure(
-        form["flow_id"], page_one(["sensor.living", *entities])
-    )
-    group = form["data_schema"].schema["show_as"]
-    assert group.options["collapsed"] is collapsed
-    assert list(group.schema.schema) == entities
 
 
 @pytest.mark.parametrize("device_class,opened,closed", [
@@ -529,7 +547,8 @@ async def test_show_as_binary_states(world, device_class, opened, closed):
     world.set(entities[0], "on", device_class=device_class)
     world.set(entities[1], "on", device_class="moisture")
     drawing = "door" if device_class == "garage_door" else device_class
-    await set_up(world, entities, {"show_as": {entities[0]: "sensor", entities[1]: drawing}})
+    world.registry(dict(zip(entities, [LAMP, FAN])))
+    await set_up(world, entities, {LAMP: {"show_as": "sensor"}, FAN: {"show_as": drawing}})
     for t, value, text in [(2, "on", opened), (4, "off", closed), (6, "unavailable", None)]:
         for entity in entities:
             world.set(entity, value)
@@ -538,3 +557,243 @@ async def test_show_as_binary_states(world, device_class, opened, closed):
         general, specific = world.broker.homes[-1].body["entities"]
         assert (specific["type"], specific.get("state")) == (drawing, value if text else None)
         assert (general["type"], general.get("state")) == ("sensor", text)
+
+
+@pytest.mark.parametrize("drawing", [None, "light", "door"])
+async def test_saved_settings_survive_options(house, drawing):
+    # The first two versions stored no drawing. The third allowed a plug as a light.
+    choice = {"entity_id": "switch.fan", "id": FAN, "name": "Office", "control": True}
+    if drawing:
+        choice["show_as"] = drawing
+    entry = await house.install([choice], word="home-office")
+    await house.until(2)
+    options = house.hass.config_entries.options
+    form = await editor(options, await open_options(house))
+    assert suggested(form) == {
+        "name": "Office", "control": drawing != "door", "show_as": drawing or "automatic"
+    }
+    menu = await step(options, form, {"name": "Office", "show_as": drawing or "automatic"})
+    await step(options, menu, "save")
+    await house.settle()
+    assert entry.options["word"] == "home-office"
+    saved = entry.options["entities"][0]
+    assert (saved["id"], saved["name"], saved.get("show_as")) == (FAN, "Office", drawing)
+    assert saved.get("control", False) is (drawing != "door")
+
+
+@pytest.mark.parametrize("language", TEXTS)
+async def test_translated_form_fields(house, language):
+    from homeassistant.helpers.translation import async_get_translations
+
+    for flow in ("config", "options"):
+        labels = await async_get_translations(house.hass, language, flow, ["tinydials"])
+        prefix = f"component.tinydials.{flow}.step."
+        for page, data in TEXTS[language][flow]["step"].items():
+            for group in ("menu_options", "data", "data_description"):
+                for key, text in data.get(group, {}).items():
+                    assert labels[f"{prefix}{page}.{group}.{key}"] == text
+        assert labels[prefix + "details.data.show_as"] == {
+            "en": "Show as", "es": "Mostrar como", "it": "Mostra come",
+        }[language]
+
+
+@pytest.mark.parametrize("entity,name,label", [
+    ("light.desk", "Desk lamp", "Desk lamp (light.desk)"),
+    ("switch.fan", "Desk lamp (light.desk)", "Desk lamp (switch.fan)"),
+    ("switch.fan", "light.desk", "fan (switch.fan)"),
+    ("switch.fan", "Fan\u202e\x00\n\u2066(light.desk)", "Fan (switch.fan)"),
+    ("switch.fan", "Fan (light．desk)", "Fan (switch.fan)"),
+    ("switch.fan", "W" * 64, "W" * 31 + "… (switch.fan)"),
+])
+async def test_identity_across_pages(house, entity, name, label):
+    house.set(entity, "on", name)
+    flows = house.hass.config_entries.flow
+    menu = await step(flows, await begin(house), page_one([entity, "sensor.living"]))
+    picker = await step(flows, menu, "edit")
+    option = picker["data_schema"].schema["entity"].config["options"][0]
+    assert option["label"] == label
+    form = await step(flows, picker, {"entity": option["value"]})
+    assert form["description_placeholders"]["entity"] == label
+    menu = await step(flows, form, {"control": True})
+    assert menu["description_placeholders"]["entity"] == label
+    entry = (await step(flows, menu, "save"))["result"]
+    house.entry = entry
+    await house.settle()
+    assert [c["entity_id"] for c in entry.options["entities"] if c.get("control")] == [entity]
+
+
+@pytest.mark.parametrize("domain", ["light", "switch", "binary_sensor"])
+async def test_drawing_help_by_domain(world, domain):
+    entity = f"{domain}.example"
+    world.set(entity, "on", "Example")
+    flows = world.hass.config_entries.flow
+    menu = await step(flows, await begin(world), page_one([entity]))
+    form = await editor(flows, menu)
+    assert form["step_id"] == ("binary" if domain == "binary_sensor" else "details")
+    for language, texts in TEXTS.items():
+        for flow in ("config", "options"):
+            pages = texts[flow]["step"]
+            help_text = pages[form["step_id"]]["data_description"]
+            assert "{entity}" in pages["again"]["description"]
+            if domain == "binary_sensor":
+                assert "control" not in help_text
+                assert {"en": "read-only", "es": "solo lectura", "it": "sola lettura"}[language] in help_text["show_as"]
+            else:
+                for kind in ("automatic", "light", "switch"):
+                    assert texts["selector"]["show_as"]["options"][kind] in help_text["show_as"]
+                assert help_text["control"].startswith({
+                    "en": "Lets a click in the widget switch this device.",
+                    "es": "Permite encender o apagar este dispositivo",
+                    "it": "Permette di accendere o spegnere questo dispositivo",
+                }[language])
+
+
+@pytest.mark.parametrize("route", ["edit", "choose"])
+async def test_old_window_cannot_restore_permission(house, route):
+    entry = await set_up(house, ["light.desk"], {LAMP: {"control": True}})
+    options = house.hass.config_entries.options
+    if route == "edit":
+        old = await editor(options, await open_options(house))
+        old = await step(options, old, {"name": "Old", "control": True})
+        save = "save"
+    else:
+        old = await choose(house)
+        save = page_one(["light.desk"])
+    current = await editor(options, await open_options(house))
+    current = await step(options, current, {"control": False})
+    await step(options, current, "save")
+    await house.settle()
+    assert "control" not in entry.options["entities"][0]
+    result = await step(options, old, save)
+    assert (result["type"], result.get("reason")) == ("abort", "options_changed")
+    assert "control" not in entry.options["entities"][0]
+
+
+@pytest.mark.parametrize("bad", ["false", "0", "true", {"on": True}, [], 1, 0, None])
+async def test_control_requires_boolean(house, bad):
+    flows = house.hass.config_entries.flow
+    menu = await step(flows, await begin(house), page_one(["light.desk"]))
+    form = await editor(flows, menu)
+    schema = form["data_schema"]
+    assert schema.schema["control"].serialize()["selector"] == {"boolean": {}}
+    with pytest.raises(probatio.Invalid):
+        schema({"control": bad})
+    with pytest.raises(InvalidData):
+        await step(flows, form, {"control": bad})
+
+
+@pytest.mark.parametrize("stage", ["setup", "ready", "choose", "edit"])
+async def test_replacement_during_flow(house, stage):
+    if stage in ("setup", "ready"):
+        flows = house.hass.config_entries.flow
+        form = await begin(house)
+        if stage == "ready":
+            form = await step(flows, form, page_one(["light.desk"]))
+    else:
+        entry = await set_up(house, ["light.desk"], {LAMP: {"control": True}})
+        flows = house.hass.config_entries.options
+        if stage == "choose":
+            form = await choose(house)
+        else:
+            form = await editor(flows, await open_options(house))
+            form = await step(flows, form, {"name": "Edited"})
+    registry = er.async_get(house.hass)
+    registry.async_remove("light.desk")
+    other = registry.async_get_or_create("light", "other", "x", suggested_object_id="desk")
+    house.set("light.desk", "off", "Replacement")
+    assert other.id != LAMP
+    result = await step(flows, form, "save" if stage in ("ready", "edit") else page_one(["light.desk"]))
+    assert (result["type"], result.get("reason")) == ("abort", "entity_changed")
+    if stage in ("choose", "edit"):
+        assert entry.options["entities"][0]["id"] == LAMP
+
+
+async def test_missing_and_renamed_choices(house):
+    other = "e1" * 16
+    house.registry({"light.desk": LAMP, "light.office": other})
+    house.set("light.office", "on", "Desk lamp")
+    entry = await set_up(house, ["light.desk", "light.office"], {LAMP: {"control": True}})
+    registry = er.async_get(house.hass)
+    registry.async_remove("light.desk")
+    house.hass.states.async_remove("light.desk")
+    registry.async_update_entity("light.office", new_entity_id="light.desk")
+    house.hass.states.async_remove("light.office")
+    house.set("light.desk", "on", "Desk lamp")
+    await house.settle()
+    flows = house.hass.config_entries.options
+    picker = await step(flows, await open_options(house), "edit")
+    old, live = picker["data_schema"].schema["entity"].config["options"]
+    assert old["value"] == LAMP and live["value"] == other
+    assert "No longer in Home Assistant" in old["label"]
+    assert live["label"] == "Desk lamp (light.desk)"
+    form = await step(flows, picker, {"entity": LAMP})
+    assert form["step_id"] == "missing"
+    assert "control" not in form["data_schema"].schema
+    with pytest.raises(probatio.Invalid):
+        form["data_schema"]({"control": True})
+    menu = await step(flows, form, {"name": "Old lamp"})
+    await step(flows, menu, "save")
+    await house.settle()
+    saved, renamed = entry.options["entities"]
+    assert saved["control"] is True and "control" not in renamed
+
+
+@pytest.mark.parametrize("language", TEXTS)
+def test_changed_options_texts(language):
+    texts = TEXTS[language]
+    assert texts["options"]["abort"]["options_changed"]
+    for flow in ("config", "options"):
+        assert texts[flow]["abort"]["entity_changed"]
+    assert texts["options"]["step"]["missing"]["description"]
+
+
+@pytest.mark.parametrize("route", ["edit", "choose"])
+@pytest.mark.parametrize("change", ["name", "measurement"])
+async def test_save_after_publisher_refresh(house, route, change):
+    entry = await set_up(house, ["sensor.living", "light.desk"], {})
+    flows = house.hass.config_entries.options
+    if route == "edit":
+        form = await editor(flows, await open_options(house), TEMPERATURE)
+        form = await step(flows, form, {"name": "Mine"})
+        save = "save"
+    else:
+        form = await choose(house)
+        save = page_one(["light.desk", "sensor.living"])
+    if change == "name":
+        house.set("sensor.living", "22", "Office")
+    else:
+        house.set("sensor.living", "40", device_class="humidity", unit_of_measurement="%")
+    await house.settle()
+    latest = dict(entry.options["entities"][0])
+    if change == "name":
+        assert latest["last_name"] == "Office"
+    else:
+        assert (latest["type"], latest["unit"]) == ("humidity", "%")
+    house.hass.states.async_set("sensor.living", "unavailable")
+    await house.settle()
+    assert (await step(flows, form, save))["type"] is FlowResultType.CREATE_ENTRY
+    if route == "edit":
+        assert entry.options["entities"][0] == {**latest, "name": "Mine"}
+    else:
+        assert entry.options["entities"][1] == latest
+
+
+async def test_choose_warns_before_removing_reused_ids(house):
+    entry = await set_up(house, ["light.desk", "switch.fan", "sensor.living"], {})
+    assert (await choose(house))["step_id"] == "choose"
+    registry = er.async_get(house.hass)
+    for domain, key in (("light", "desk"), ("switch", "fan")):
+        registry.async_remove(f"{domain}.{key}")
+        registry.async_get_or_create(domain, "x", key, suggested_object_id=key)
+        house.set(f"{domain}.{key}", "off", "Replacement")
+    await house.settle()
+    form = await choose(house)
+    assert form["step_id"] == "choose_removed"
+    assert suggested(form)["entities"] == ["sensor.living"]
+    assert form["description_placeholders"]["removed"] == "Desk lamp (light.desk), Fan (switch.fan)"
+    assert len(entry.options["entities"]) == 3
+    flows = house.hass.config_entries.options
+    form = await step(flows, form, page_one(["sensor.living"], "bad word"))
+    assert form["step_id"] == "choose_removed"
+    assert (await step(flows, form, page_one(["sensor.living"])))["type"] is FlowResultType.CREATE_ENTRY
+    assert [c["id"] for c in entry.options["entities"]] == [TEMPERATURE]

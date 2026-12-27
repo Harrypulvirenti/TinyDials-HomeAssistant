@@ -142,7 +142,7 @@ async def test_busy_flood(world, caplog, entities, limit):
     assert len(calls) == limit + 1
 
 
-@pytest.mark.parametrize("change", ["untick", "replace", "stop"])
+@pytest.mark.parametrize("change", ["untick", "replace", "stop", "fallback"])
 async def test_check_again_before_call(world, monkeypatch, change):
     calls = []
     world.hass.services.async_register("light", "turn_on", calls.append)
@@ -158,6 +158,8 @@ async def test_check_again_before_call(world, monkeypatch, change):
     if change == "untick":
         choice = dict(entry.options["entities"][0], control=False)
         world.hass.config_entries.async_update_entry(entry, options={**entry.options, "entities": [choice]})
+    elif change == "fallback":
+        world.set("light.desk", "off", device_class="timestamp")
     elif change == "replace":
         registry = er.async_get(world.hass)
         registry.async_remove("light.desk")

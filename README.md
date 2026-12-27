@@ -29,7 +29,12 @@ If you installed TinyDials with HACS, it carries over automatically without any 
    or a notice under **Settings → System → Repairs** asks you to restart Home Assistant first.
 
 Updates appear under **Settings → Updates**. For repositories added from a link, the Marketplace
-checks every 48 hours while GitHub stays connected. Restart Home Assistant after an update.
+checks every 48 hours while GitHub stays connected.
+
+**After an update**, restart Home Assistant, then **reload the browser page or restart the
+Home Assistant app** before opening Configure. An open page can keep old translations and show
+labels such as `show_as`. Closing and reopening Configure alone does not refresh them.
+See the [release notes](CHANGELOG.md).
 
 ## 2. Choose what to show
 
@@ -38,27 +43,42 @@ checks every 48 hours while GitHub stays connected. Restart Home Assistant after
 2. Pick your entities in the list. Type to search, up to 64. The widgets offer them in this order.
    You cannot choose timestamp or uptime sensors. If another sensor has a time of day in its
    text, its widget shows no value.
-3. On the next page, check the entity ID before you tick a light or switch for desktop control.
-   The ID appears first so you can tell devices with the same name apart. **Nothing is ticked at first.**
-4. Use **Show as** to change how an entity appears. The section opens automatically for up to four
-   eligible entities. For longer lists, expand it first. **Automatic** follows Home Assistant.
-   Lights and switches can appear as either a light or a switch. For example, choose **Light** for a plug
-   that powers a lamp. A tap still switches the plug, and only if you ticked it above.
-   Binary sensors can appear as a door, window, motion detector or general sensor.
-   Choose **General sensor** to see Home Assistant’s wording in its language, such as Open or Closed.
-   Other sensors use their device class and unit automatically.
-5. Enter optional short names in the fields marked with entity IDs. An empty field keeps the name from Home Assistant.
+3. Choose **Finish setup** to use the defaults, or **Edit an entity** to customise one.
+   If there is only one entity, its settings open directly. Check the entity ID in parentheses after the name,
+   especially when two devices have the same name.
+4. Enter a short **Name in widgets**, or leave it empty to follow Home Assistant.
+   **Show as** offers Light, Switch, Door, Window, Motion and General sensor for lights, switches
+   and binary sensors. **Automatic** follows Home Assistant. General sensor uses Home Assistant’s
+   wording for the state, such as Open or Closed. Other sensors always use their device class and unit.
+5. **Control is off by default.** To switch a light or switch from a widget, turn on
+   **Allow control from widgets** and use Automatic, Light or Switch. A plug powering a lamp can
+   look like a light. Tapping it still switches the plug. Turn off control before using a door,
+   window, motion or general sensor drawing. A binary sensor is always read-only.
+6. Select **Next**, then **Edit another entity** or **Finish setup**. Closing before finishing
+   discards the edits.
 
-To change any of this later, open **Settings → Devices & services → TinyDials** and choose **Configure**.
-Select **Next** to tick the lights and switches you want to control on the second page.
+Later, open **Settings → Devices & services → TinyDials → Configure**.
+**Choose entities** lets you add, remove or reorder entities and change the topic under **Advanced**.
+Submit saves that list. **Edit an entity** lets you change several entities in a row.
+Nothing in that editing session is saved until you select **Save and close**.
+If another window saves changes first, open **Configure** again and repeat your edits.
+If an entity changes identity while a page is open, start again and check the entity ID.
 
-> **Think before you tick**
+**No longer in Home Assistant** marks a missing entity in the editor. Its widget is unavailable
+and cannot switch anything. The saved settings, including any previous permission, can apply
+again if the same entity returns. Choosing a read-only drawing removes that permission.
+If another entity takes the same ID, **Choose entities** lists the missing entries in a warning.
+Saving on that page removes those entries and their settings. Close without saving to keep them.
+
+> **Before you allow control**
 >
-> - **Never tick a switch for a heater, a lock, a door or anything else that can do harm.** Anyone who has the login of step 3
->   can switch what is ticked, and a tap cannot be called back. Some brokers allow much more. See step 3.
-> - **A group switches all its members**, also those without a tick. Tick it only if every one of them may be switched.
-> - A few devices have no unique ID in Home Assistant. If you remove a ticked one and give another device its old entity ID,
->   the new one takes over the tick.
+> - **Never enable control for a heater, lock, door or anything else that can do harm.**
+>   Anyone with the login from step 3 can switch devices you allow. You cannot cancel a tap
+>   once it has been accepted. Some brokers allow much more. See step 3.
+> - **A group switches every member**, even those without individual permission. Enable control
+>   only if every member is safe to switch.
+> - If a device without a unique ID reuses the entity ID of a device you allowed,
+>   it inherits that permission.
 
 ## 3. Make a login for the Mac
 
@@ -186,9 +206,9 @@ the ones left out.
 | "Another Home Assistant is using the TinyDials topic" under **Repairs** | See below. |
 | Nothing arrives on the Mac | Check the login and the access lines. The log of the Mosquitto app names a refused login. |
 | Other MQTT devices stopped after an update of the Mosquitto app | Their login is probably missing in the access file. See step 3, "When the broker starts enforcing the list". |
-| A tap does nothing | Is it ticked? Is `topic write` there? Home Assistant's log says why it refused a tap: "Refused a message from TinyDials". "expired" can mean the tap arrived late or the Mac and Home Assistant clocks differ. |
+| A tap does nothing | Is **Allow control from widgets** on? Is `topic write` there? Home Assistant's log says why it refused a tap: "Refused a message from TinyDials". "expired" can mean the tap arrived late or the Mac and Home Assistant clocks differ. |
 
-**Two Home Assistants on one broker** need two names. In one of them choose **Configure**, open **Advanced** and enter another first
+**Two Home Assistants on one broker** need two names. In one of them choose **Configure → Choose entities**, open **Advanced** and enter another first
 word, such as `tinydials-cabin`. The Mac's login then needs the two lines for it as well: `topic read tinydials-cabin/#` and
 `topic write tinydials-cabin-command/#`. If the other Home Assistant is gone for good, open the notice under **Repairs** and
 confirm it instead.

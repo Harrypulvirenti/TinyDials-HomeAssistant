@@ -1,19 +1,21 @@
 {
   "config": {
     "abort": {
-      "mqtt_missing": "TinyDials sends through MQTT. Set up the MQTT integration first, then add TinyDials again."
+      "mqtt_missing": "TinyDials sends through MQTT. Set up the MQTT integration first, then add TinyDials again.",
+      "entity_changed": "An entity changed while setup was open. Start setup again and check your selection."
     },
     "error": {
       "none": "Choose at least one entity.",
       "too_many": "Choose at most {limit} entities.",
       "clock": "TinyDials shows the time only in its clock widgets. Please remove: {names}",
       "not_found": "Home Assistant cannot find these: {names}",
-      "word": "The first word under Advanced can have up to 32 small letters, digits and hyphens, and cannot end in -command."
+      "word": "The first word under Advanced can have up to 32 small letters, digits and hyphens, and cannot end in -command.",
+      "conflict": "Choose Automatic, Light or Switch, or turn off control to use this drawing."
     },
     "step": {
       "user": {
-        "title": "Choose what TinyDials shows",
-        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list. On the next page, tick the lights and switches you want to control and use “Show as” to change how they appear.",
+        "title": "Choose entities",
+        "description": "Choose up to {limit} entities in widget order. On the next page, choose Edit an entity to set up control.",
         "data": {
           "entities": "Entities"
         },
@@ -33,20 +35,50 @@
           }
         }
       },
-      "names": {
-        "title": "Control and names",
-        "description": "Use “Show as” to choose a drawing for a light, switch or binary sensor. Every name below is optional: a short one fits the widgets better. Leave it empty to use the name from Home Assistant.",
+      "ready": {
+        "title": "Your entities are ready",
+        "description": "Control is off by default. Edit a light or switch to allow control from widgets. Nothing is saved until you finish setup.",
+        "menu_options": {
+          "edit": "Edit an entity",
+          "save": "Finish setup"
+        }
+      },
+      "edit": {
+        "title": "Edit an entity",
         "data": {
-          "control": "May be switched from the widgets"
+          "entity": "Entity"
+        }
+      },
+      "details": {
+        "title": "Edit {entity}",
+        "data": {
+          "name": "Name in widgets",
+          "show_as": "Show as",
+          "control": "Allow control from widgets"
         },
         "data_description": {
-          "control": "Off for everything you do not tick. Never tick a switch for a heater, a lock, a door or anything else that can do harm. If you tick a group, every member can be switched. If you ever give a device without a unique ID the same entity ID as a ticked one had, it takes over the tick."
+          "name": "Leave blank to use the Home Assistant name.",
+          "control": "Lets a click in the widget switch this device. Never enable it for heaters, locks, doors or anything that could cause harm. A group switches every member. A device without a unique ID inherits control if it reuses this entity ID.",
+          "show_as": "Control works with Automatic, Light or Switch."
+        }
+      },
+      "again": {
+        "title": "Unsaved changes",
+        "description": "Edited `{entity}`. Nothing is saved until you finish setup.",
+        "menu_options": {
+          "edit": "Edit another entity",
+          "save": "Finish setup"
+        }
+      },
+      "binary": {
+        "title": "Edit {entity}",
+        "data": {
+          "name": "Name in widgets",
+          "show_as": "Show as"
         },
-        "sections": {
-          "show_as": {
-            "name": "Show as",
-            "description": "Choose how each entity appears in widgets. A plug can look like a light. This setting never grants control."
-          }
+        "data_description": {
+          "name": "Leave blank to use the Home Assistant name.",
+          "show_as": "Binary sensors stay read-only with every drawing."
         }
       }
     }
@@ -57,12 +89,13 @@
       "too_many": "Choose at most {limit} entities.",
       "clock": "TinyDials shows the time only in its clock widgets. Please remove: {names}",
       "not_found": "Home Assistant cannot find these: {names}",
-      "word": "The first word under Advanced can have up to 32 small letters, digits and hyphens, and cannot end in -command."
+      "word": "The first word under Advanced can have up to 32 small letters, digits and hyphens, and cannot end in -command.",
+      "conflict": "Choose Automatic, Light or Switch, or turn off control to use this drawing."
     },
     "step": {
-      "init": {
-        "title": "Choose what TinyDials shows",
-        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list. On the next page, tick the lights and switches you want to control and use “Show as” to change how they appear.",
+      "choose": {
+        "title": "Choose entities",
+        "description": "New entities start with control off. Existing entities keep their settings.",
         "data": {
           "entities": "Entities"
         },
@@ -82,22 +115,92 @@
           }
         }
       },
-      "names": {
-        "title": "Control and names",
-        "description": "Use “Show as” to choose a drawing for a light, switch or binary sensor. Every name below is optional: a short one fits the widgets better. Leave it empty to use the name from Home Assistant.",
+      "choose_removed": {
+        "title": "Choose entities",
+        "description": "Another entity now uses each of these IDs. Saving here removes the following entries from TinyDials: `{removed}`.\n\nNew entities start with control off. Existing entities keep their settings.",
         "data": {
-          "control": "May be switched from the widgets"
+          "entities": "Entities"
         },
         "data_description": {
-          "control": "Off for everything you do not tick. Never tick a switch for a heater, a lock, a door or anything else that can do harm. If you tick a group, every member can be switched. If you ever give a device without a unique ID the same entity ID as a ticked one had, it takes over the tick."
+          "entities": "Type to search. Up to {limit} entities. Clocks and other sensors that hold a time cannot be chosen."
         },
         "sections": {
-          "show_as": {
-            "name": "Show as",
-            "description": "Choose how each entity appears in widgets. A plug can look like a light. This setting never grants control."
+          "advanced": {
+            "name": "Advanced",
+            "description": "Leave this alone unless two Home Assistants share one MQTT broker.",
+            "data": {
+              "word": "First word of the topic"
+            },
+            "data_description": {
+              "word": "Small letters, digits and hyphens, up to 32. It must be the same in the TinyDials app and in the access rules of the broker."
+            }
           }
         }
+      },
+      "init": {
+        "title": "Configure TinyDials",
+        "menu_options": {
+          "choose": "Choose entities",
+          "edit": "Edit an entity"
+        },
+        "menu_option_descriptions": {
+          "choose": "Add, remove or reorder entities. Change the MQTT topic under Advanced.",
+          "edit": "Change the name, drawing or control permission."
+        }
+      },
+      "edit": {
+        "title": "Edit an entity",
+        "data": {
+          "entity": "Entity"
+        }
+      },
+      "details": {
+        "title": "Edit {entity}",
+        "data": {
+          "name": "Name in widgets",
+          "show_as": "Show as",
+          "control": "Allow control from widgets"
+        },
+        "data_description": {
+          "name": "Leave blank to use the Home Assistant name.",
+          "control": "Lets a click in the widget switch this device. Never enable it for heaters, locks, doors or anything that could cause harm. A group switches every member. A device without a unique ID inherits control if it reuses this entity ID.",
+          "show_as": "Control works with Automatic, Light or Switch."
+        }
+      },
+      "again": {
+        "title": "Unsaved changes",
+        "description": "Edited `{entity}`. Nothing is saved until you select Save and close.",
+        "menu_options": {
+          "edit": "Edit another entity",
+          "save": "Save and close"
+        }
+      },
+      "binary": {
+        "title": "Edit {entity}",
+        "data": {
+          "name": "Name in widgets",
+          "show_as": "Show as"
+        },
+        "data_description": {
+          "name": "Leave blank to use the Home Assistant name.",
+          "show_as": "Binary sensors stay read-only with every drawing."
+        }
+      },
+      "missing": {
+        "title": "Edit {entity}",
+        "description": "No longer in Home Assistant",
+        "data": {
+          "name": "Name in widgets",
+          "show_as": "Show as"
+        },
+        "data_description": {
+          "name": "Leave blank to use the Home Assistant name."
+        }
       }
+    },
+    "abort": {
+      "entity_changed": "An entity changed while you were editing. Open Configure again and check your selection.",
+      "options_changed": "Settings changed in the meantime. Your edits were not saved. Open Configure again."
     }
   },
   "exceptions": {
@@ -112,7 +215,7 @@
         "step": {
           "confirm": {
             "title": "Another Home Assistant is using the TinyDials topic",
-            "description": "Another Home Assistant is sending on the topic \"{word}\", so this one has stopped sending to your widgets.\n\n**If you use both:** close this window, open the TinyDials integration, choose Configure and enter another first word under Advanced.\n\n**If the other one is gone for good:** press Submit. This one checks the topic again, which takes up to 90 seconds."
+            "description": "Another Home Assistant is sending on the topic \"{word}\", so this one has stopped sending to your widgets.\n\n**If you use both:** close this window, open the TinyDials integration, choose Configure → Choose entities and enter another first word under Advanced.\n\n**If the other one is gone for good:** press Submit. This one checks the topic again, which takes up to 90 seconds."
           }
         }
       }
