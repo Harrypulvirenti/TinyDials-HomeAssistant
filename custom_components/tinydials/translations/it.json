@@ -13,7 +13,7 @@
     "step": {
       "user": {
         "title": "Scegli cosa mostra TinyDials",
-        "description": "I tuoi widget possono mostrare queste luci, questi interruttori e questi sensori. Nient'altro esce da Home Assistant. I widget li propongono nell'ordine di questo elenco.",
+        "description": "I tuoi widget possono mostrare queste luci, questi interruttori e questi sensori. Nient'altro esce da Home Assistant. I widget li propongono nell'ordine di questo elenco. Nella pagina successiva, seleziona le luci e gli interruttori che vuoi controllare.",
         "data": {
           "entities": "Entità"
         },
@@ -56,7 +56,7 @@
     "step": {
       "init": {
         "title": "Scegli cosa mostra TinyDials",
-        "description": "I tuoi widget possono mostrare queste luci, questi interruttori e questi sensori. Nient'altro esce da Home Assistant. I widget li propongono nell'ordine di questo elenco.",
+        "description": "I tuoi widget possono mostrare queste luci, questi interruttori e questi sensori. Nient'altro esce da Home Assistant. I widget li propongono nell'ordine di questo elenco. Nella pagina successiva, seleziona le luci e gli interruttori che vuoi controllare.",
         "data": {
           "entities": "Entità"
         },

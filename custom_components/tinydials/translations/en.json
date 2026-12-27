@@ -13,7 +13,7 @@
     "step": {
       "user": {
         "title": "Choose what TinyDials shows",
-        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list.",
+        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list. On the next page, tick the lights and switches you want to control.",
         "data": {
           "entities": "Entities"
         },
@@ -56,7 +56,7 @@
     "step": {
       "init": {
         "title": "Choose what TinyDials shows",
-        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list.",
+        "description": "Your widgets can show these lights, switches and sensors. Nothing else leaves Home Assistant. The widgets offer them in the order of this list. On the next page, tick the lights and switches you want to control.",
         "data": {
           "entities": "Entities"
         },

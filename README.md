@@ -4,34 +4,46 @@ Choose which lights, switches and sensors appear in TinyDials on your Mac. You c
 widgets turn selected lights and switches on and off. Home Assistant and the Mac exchange messages
 through an MQTT broker.
 
-**This integration has not been tried on a real Home Assistant yet.** The automated tests use
-Home Assistant 2026.12.3 and a simulated broker.
+The automated tests use Home Assistant 2026.12.3 and a simulated broker.
+**This version has not yet been tested end to end on a real Home Assistant.**
 
-You need Home Assistant 2026.12 or later, [HACS](https://www.hacs.xyz/docs/use/download/download/)
-and a working [MQTT integration](https://www.home-assistant.io/integrations/mqtt/).
+You need Home Assistant 2026.12 or later, a working [MQTT integration](https://www.home-assistant.io/integrations/mqtt/)
+and a GitHub account. The built-in [Marketplace](https://www.home-assistant.io/integrations/marketplace/)
+needs a GitHub connection for repositories added from a link.
+
 You also need TinyDials for Mac with Home Assistant widgets. **There is no public release of
 the Mac app with these widgets yet.** Read the warning in step 3 before you give the Mac access to your broker.
 
-## 1. Install through HACS
+## 1. Install through the Marketplace
 
-1. Open HACS in Home Assistant. Open the three-dot menu and select **Custom repositories**.
-2. Paste `https://github.com/Harrypulvirenti/TinyDials-HomeAssistant` into **Repository**.
-   Choose **Integration** as the type and select **Add**.
-3. Find **TinyDials** in HACS, open it and select **Download**. Confirm the download.
-4. Restart Home Assistant under **Settings → System**.
+If you installed TinyDials with HACS, it carries over automatically without any action on your part.
 
-When HACS offers an update, install it under **Settings → System → Updates** and restart Home Assistant.
+1. Open **Settings → Marketplace** in Home Assistant. The first time, read and accept the warning.
+2. Select **Add from link** in the upper-right corner. Under **GitHub link**, paste
+   `https://github.com/Harrypulvirenti/TinyDials-HomeAssistant` and select **Add**.
+3. If asked to connect GitHub, select **Continue**. Open the GitHub link, enter the code shown
+   in Home Assistant and approve the connection. The Marketplace can only read public information.
+   Return to Home Assistant.
+4. If asked for a type, choose **Integration** and select **Add** again.
+5. Open **TinyDials** in the list, select **Install** and confirm. The setup page opens,
+   or a notice under **Settings → System → Repairs** asks you to restart Home Assistant first.
+
+Updates appear under **Settings → Updates**. For repositories added from a link, the Marketplace
+checks every 48 hours while GitHub stays connected. Restart Home Assistant after an update.
 
 ## 2. Choose what to show
 
-1. **Settings → Devices & services → Add integration**, then search for **TinyDials**.
+1. If setup is not already open, go to **Settings → Devices & services → Add integration**
+   and search for **TinyDials**.
 2. Pick your entities in the list. Type to search, up to 64. The widgets offer them in this order.
    You cannot choose timestamp or uptime sensors. If another sensor has a time of day in its
    text, its widget shows no value.
-3. On the next page, tick the lights and switches you want to switch from the desktop. **Nothing is ticked at first.**
-4. Give short names if you like. An empty field keeps the name from Home Assistant.
+3. On the next page, check the entity ID before you tick a light or switch for desktop control.
+   The ID appears first so you can tell devices with the same name apart. **Nothing is ticked at first.**
+4. Enter optional short names in the fields marked with entity IDs. An empty field keeps the name from Home Assistant.
 
-To change any of this later, open TinyDials in the same place and choose **Configure**.
+To change any of this later, open **Settings → Devices & services → TinyDials** and choose **Configure**.
+Select **Next** to tick the lights and switches you want to control on the second page.
 
 > **Think before you tick**
 >
@@ -150,9 +162,19 @@ and choose **Connect**. Use the dedicated broker login here. Keep your Home Assi
 
 ## If something is wrong
 
+A `busy` message means TinyDials refused a tap. You can tap the same light or switch again as
+soon as it reports the requested state or the call finishes. After 10 seconds, TinyDials asks
+Home Assistant to cancel a slow call and lets you tap again. **Check the device first** because
+the command may still take effect. TinyDials never queues or retries taps.
+
+TinyDials allows up to eight running calls in total, including calls still running after a
+cancellation request. It also refuses new taps after 256 accepted taps in 70 seconds.
+Repeated warnings of the same kind are grouped. The next warning after two minutes counts
+the ones left out.
+
 | You see | Do |
 | --- | --- |
-| TinyDials is not in the list of integrations | Check that HACS shows TinyDials as downloaded, then restart Home Assistant. |
+| TinyDials is not in the list of integrations | Check that **Settings → Marketplace** shows TinyDials as installed. Check **Settings → System → Repairs** for a restart notice. |
 | "Set up the MQTT integration first" | Add MQTT under **Devices & services**, then TinyDials again. |
 | "Another Home Assistant is using the TinyDials topic" under **Repairs** | See below. |
 | Nothing arrives on the Mac | Check the login and the access lines. The log of the Mosquitto app names a refused login. |
@@ -170,7 +192,9 @@ confirm it instead.
    **Delete**. The integration clears the retained message only while MQTT is connected and
    the message belongs to this Home Assistant. If it cannot clear the message, the last readings
    become **Stale** when updates stop. Disabling the integration also leaves the message in place.
-2. In HACS, open TinyDials, choose **Remove** from the three-dot menu and restart Home Assistant.
+2. If TinyDials is still installed, open it under **Settings → Marketplace**. Open the three-dot
+   menu and choose **Uninstall**. If the setup is still present, the Marketplace offers to delete
+   it too. Keep MQTT connected during deletion. Restart Home Assistant if a repair asks you to.
 3. In TinyDials on the Mac, open **Home Assistant**. If you saved the login, choose **Forget**.
    For a temporary login, choose **Disconnect** or quit TinyDials.
 4. Remove `tinydials-mac` from the broker logins and remove its user entry and topic permissions

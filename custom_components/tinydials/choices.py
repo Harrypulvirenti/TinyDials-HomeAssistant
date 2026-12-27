@@ -1,13 +1,11 @@
 """The chosen entities: which entity a stored choice stands for, and its row."""
 
-import logging
 from typing import Any
 import uuid
 
 from homeassistant.const import ATTR_FRIENDLY_NAME, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.util.hass_dict import HassKey
 
 from .const import (
     CHOICE_CONTROL,
@@ -17,14 +15,9 @@ from .const import (
     CHOICE_NAME,
     CHOICE_TYPE,
     CHOICE_UNIT,
-    DOMAIN,
 )
+from .log_limit import warn
 from .reading import Reading, name_of, read
-
-_LOGGER = logging.getLogger(__name__)
-
-# Entities whose failure is in the log already. Outlives a reload.
-UNREADABLE: HassKey[set[str]] = HassKey(f"{DOMAIN}_unreadable")
 
 type Choice = dict[str, Any]
 type Row = dict[str, Any]
@@ -61,19 +54,6 @@ def find(hass: HomeAssistant, home: str, choice: Choice) -> str | None:
 
 
 @callback
-def _log_unreadable(hass: HomeAssistant, entity_id: str, error: Exception) -> None:
-    """Once for each entity. Only the kind of error: its text can hold the content."""
-    logged = hass.data.setdefault(UNREADABLE, set())
-    if entity_id not in logged:
-        logged.add(entity_id)
-        _LOGGER.warning(
-            "Could not read %s (%s). It is sent without a state",
-            entity_id,
-            type(error).__name__,
-        )
-
-
-@callback
 def look_up(hass: HomeAssistant, home: str, choice: Choice) -> tuple[Row, Choice]:
     """The row to send now, and the choice with what is known last about the entity.
 
@@ -92,7 +72,11 @@ def look_up(hass: HomeAssistant, home: str, choice: Choice) -> tuple[Row, Choice
             if state.state != STATE_UNAVAILABLE or CHOICE_TYPE not in choice:
                 reading = read(hass, state) or Reading("sensor")
         except Exception as error:  # noqa: BLE001
-            _log_unreadable(hass, state.entity_id, error)
+            warn(
+                hass, hass.loop.time(),
+                "Could not read %s (%s). It is sent without a state",
+                state.entity_id, type(error).__name__,
+            )
     name = name or "–"
 
     row: Row = {

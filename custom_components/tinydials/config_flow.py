@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from typing import Any
+import unicodedata
 import uuid
 
 import probatio
@@ -46,7 +47,7 @@ from .const import (
     SWITCHABLE,
     valid_word,
 )
-from .reading import can_choose, clean, device_class_of, name_of
+from .reading import can_choose, clean, device_class_of
 
 SECTION_ADVANCED = "advanced"
 FIELD_CONTROL = "control"
@@ -84,7 +85,7 @@ class ChoiceForms(ConfigEntryBaseFlow):
                 names = ", ".join(missing)
             elif clocks := [key for key in picked if self._is_clock(key)]:
                 errors[CONF_ENTITIES] = "clock"
-                names = ", ".join(self._names(clocks))
+                names = ", ".join(clocks)
             elif not picked:
                 errors[CONF_ENTITIES] = "none"
             elif len(picked) > MAX_ENTITIES:
@@ -97,6 +98,7 @@ class ChoiceForms(ConfigEntryBaseFlow):
                 return await self.async_step_names()
         return self.async_show_form(
             step_id=self._first_page,
+            last_step=False,
             data_schema=probatio.Schema(
                 {
                     probatio.Required(
@@ -124,7 +126,8 @@ class ChoiceForms(ConfigEntryBaseFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Page two: ticks for lights and switches, and short names."""
-        labels = self._labels()
+        # Page one deduplicates entity IDs. Friendly names cannot shadow a field
+        # or the control selector, and are never used to bind submitted values.
         switchable = [
             choice
             for choice in self._choices
@@ -135,7 +138,7 @@ class ChoiceForms(ConfigEntryBaseFlow):
             for choice in self._choices:
                 choice.pop(CHOICE_NAME, None)
                 choice.pop(CHOICE_CONTROL, None)
-                if name := clean(user_input.get(labels[choice[CHOICE_ID]], "")):
+                if name := clean(user_input.get(choice[CHOICE_ENTITY_ID], "")):
                     choice[CHOICE_NAME] = name
                 if choice in switchable and choice[CHOICE_ID] in ticked:
                     choice[CHOICE_CONTROL] = True
@@ -156,7 +159,7 @@ class ChoiceForms(ConfigEntryBaseFlow):
                 SelectSelectorConfig(
                     options=[
                         SelectOptionDict(
-                            value=choice[CHOICE_ID], label=labels[choice[CHOICE_ID]]
+                            value=choice[CHOICE_ID], label=self._label(choice)
                         )
                         for choice in switchable
                     ],
@@ -167,7 +170,7 @@ class ChoiceForms(ConfigEntryBaseFlow):
         for choice in self._choices:
             fields[
                 probatio.Optional(
-                    labels[choice[CHOICE_ID]],
+                    choice[CHOICE_ENTITY_ID],
                     description={"suggested_value": choice.get(CHOICE_NAME, "")},
                 )
             ] = TextSelector()
@@ -211,22 +214,13 @@ class ChoiceForms(ConfigEntryBaseFlow):
             state.domain, device_class_of(state)
         )
 
-    def _names(self, entity_ids: list[str]) -> list[str]:
-        return [
-            name_of(state)
-            for entity_id in entity_ids
-            if (state := self.hass.states.get(entity_id))
-        ]
-
-    def _labels(self) -> dict[str, str]:
-        """What each entity is called on page two. Home Assistant shows it as it is."""
-        names = [choice[CHOICE_LAST_NAME] for choice in self._choices]
-        return {
-            choice[CHOICE_ID]: name
-            if names.count(name) == 1 and name != FIELD_CONTROL
-            else f"{name} ({choice[CHOICE_ENTITY_ID]})"
-            for choice, name in zip(self._choices, names, strict=True)
-        }
+    @staticmethod
+    def _label(choice: Choice) -> str:
+        """Show the real entity ID first, outside the supplied name."""
+        name = "".join(
+            c for c in choice[CHOICE_LAST_NAME] if unicodedata.category(c) != "Cf"
+        )
+        return f"{choice[CHOICE_ENTITY_ID]} — {name}"
 
 
 class TinyDialsConfigFlow(ChoiceForms, ConfigFlow, domain=DOMAIN):

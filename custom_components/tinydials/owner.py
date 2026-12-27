@@ -4,10 +4,11 @@ Knows nothing about MQTT. Times are seconds of any steady clock.
 """
 
 from collections.abc import Iterable
+from itertools import islice
 import json
 import math
 
-from .const import HOME_ID, LOOK, WAIT_FOR_LIVE
+from .const import HOME_ID, LOOK, MAX_CONFLICTS, MAX_HOME_BYTES, WAIT_FOR_LIVE
 
 CHECKING = "checking"
 SENDING = "sending"
@@ -18,6 +19,8 @@ UNREADABLE = "unreadable"
 
 def home_of(payload: bytes) -> str | None:
     """Whose message this is. None for a cleared topic."""
+    if len(payload) > MAX_HOME_BYTES:
+        return UNREADABLE
     if not payload:
         return None
     try:
@@ -34,7 +37,7 @@ class Owner:
     def __init__(self, home: str, stopped_by: Iterable[str] = ()) -> None:
         """Start without a connection."""
         self.home = home
-        self.stopped_by = set(stopped_by)
+        self.stopped_by = set(islice(stopped_by, MAX_CONFLICTS))
         self.disconnected()
 
     def disconnected(self) -> None:
@@ -84,7 +87,8 @@ class Owner:
             self._looking = False
             self._cleared = home is None
             if home is not None:
-                self.stopped_by.add(home)
+                if len(self.stopped_by) < MAX_CONFLICTS:
+                    self.stopped_by.add(home)
                 self._settle(BLOCKED)
             elif self._confirmed:
                 self._settle(SENDING)
@@ -107,7 +111,8 @@ class Owner:
         """End the check if its time is over."""
         if self.ends > t:
             return
-        stopped = (
+        # A full set may have omitted this home. Never infer permission from silence.
+        stopped = len(self.stopped_by) == MAX_CONFLICTS or (
             bool(self.stopped_by)
             if self._last is None
             else self._last in self.stopped_by

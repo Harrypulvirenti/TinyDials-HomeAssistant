@@ -600,7 +600,8 @@ async def test_failing_light_does_no_harm(world, caplog):
     await world.until(2)
     world.broker.another_sends(COMMANDS, tap(), retain=False)
     await world.settle()
-    assert "Could not switch light.desk: no radio" in caplog.text
+    assert "Could not switch light.desk: HomeAssistantError" in caplog.text
+    assert "no radio" not in caplog.text
     await world.until(32)
     assert len(world.broker.homes) == 2
 

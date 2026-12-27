@@ -1,5 +1,8 @@
 """Sends the home message and carries out taps. Joins the rules with Home Assistant."""
 
+import asyncio
+from collections import OrderedDict
+from dataclasses import dataclass
 import json
 import logging
 import math
@@ -13,10 +16,10 @@ from homeassistant.core import (
     Event,
     EventStateChangedData,
     HomeAssistant,
+    State,
     callback,
     split_entity_id,
 )
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util.hass_dict import HassKey
@@ -25,6 +28,7 @@ from . import command
 from .choices import Choice, Row, find, look_up
 from .clock import Clock
 from .const import (
+    CALL_TIMEOUT,
     CHOICE_CONTROL,
     CHOICE_ENTITY_ID,
     CHOICE_ID,
@@ -35,11 +39,14 @@ from .const import (
     DATA_STOPPED_BY,
     DOMAIN,
     ISSUE_TAKEN,
+    MAX_CALLS,
+    MAX_REQUESTS,
     REMEMBER_REQUESTS,
     SWITCHABLE,
     command_topic,
     home_topic,
 )
+from .log_limit import warn
 from .owner import BLOCKED, SENDING, Owner, home_of
 from .schedule import Schedule
 from .topic import async_clear, async_watch
@@ -47,7 +54,19 @@ from .topic import async_clear, async_watch
 _LOGGER = logging.getLogger(__name__)
 
 # Requests seen, with the time to forget them. Outlives a reload.
-SEEN: HassKey[dict[str, float]] = HassKey(f"{DOMAIN}_seen")
+SEEN: HassKey[OrderedDict[str, float]] = HassKey(f"{DOMAIN}_seen")
+
+
+@dataclass(eq=False, slots=True)
+class SwitchCall:
+    """Each call owns its own reservation, even across a reload or a later tap."""
+
+    answer: command.Answer
+    entity_id: str
+    waiting: bool = True
+
+
+ACTIVE: HassKey[set[SwitchCall]] = HassKey(f"{DOMAIN}_active")
 
 type TinyDialsEntry = ConfigEntry[Publisher]
 
@@ -66,6 +85,9 @@ class Publisher:
             choice[CHOICE_ID]: dict(choice) for choice in entry.options[CONF_ENTITIES]
         }
         self._saved: list[Choice] = entry.options[CONF_ENTITIES]
+        self._allowed = {key for key, choice in self._choices.items() if choice.get(CHOICE_CONTROL)}
+        self._seen = hass.data.setdefault(SEEN, OrderedDict())
+        self._active = hass.data.setdefault(ACTIVE, set())
         self._rows: dict[str, Row] = {}
         self._owner = Owner(self._home, entry.data.get(DATA_STOPPED_BY, ()))
         self._schedule = Schedule(
@@ -76,7 +98,6 @@ class Publisher:
         )
         self._online = False
         self._sending_now = False  # a message waits for the broker's confirmation
-        self._send_failed = False  # and the log says so
         self._clearing = False
         self._stopped = False
         self._timer: CALLBACK_TYPE | None = None
@@ -150,61 +171,119 @@ class Publisher:
     def _home_received(self, message: mqtt.ReceiveMessage) -> None:
         before = self._owner.state
         happens = self._owner.kept if message.retain else self._owner.live
+        count = len(self._owner.stopped_by)
+        ends = self._owner.ends
         happens(self._clock.now(), home_of(message.payload))
-        self._go_on(before)
+        if (before, count, ends) != (
+            self._owner.state, len(self._owner.stopped_by), self._owner.ends
+        ):
+            self._go_on(before)
 
     @callback
     def _command_received(self, message: mqtt.ReceiveMessage) -> None:
         now = self._clock.now()
-        seen = self._hass.data.setdefault(SEEN, {})
-        for request in [key for key, until in seen.items() if until <= now]:
-            del seen[request]
+        # All entries live equally long. Only the oldest can expire first.
+        seen = self._seen
+        while seen and next(iter(seen.values())) <= now:
+            seen.popitem(last=False)
         answer = command.judge(
             message.payload,
             retained=message.retain,
-            sending=self._owner.state == SENDING,
+            sending=not self._stopped and self._owner.state == SENDING,
             now=self._clock.time(),
-            allowed=self._may_be_switched(),
+            allowed=self._allowed,
             seen=seen,
         )
         if answer.result == command.REFRESH:
             self._schedule.ask()
             self._tick()
-        elif answer.result == command.ACCEPTED:
-            seen[answer.request] = now + REMEMBER_REQUESTS
-            self._switch(self._may_be_switched()[answer.entity], answer.power)
-        else:
-            _LOGGER.warning("Refused a message from TinyDials: %s", answer.result)
+            return
+        if answer.result != command.ACCEPTED:
+            self._refuse(answer.result)
+            return
+        if len(seen) >= MAX_REQUESTS or len(self._active) >= MAX_CALLS:
+            self._refuse("busy")
+            return
+        entity_id = self._target(answer.entity)
+        if entity_id is None:
+            self._refuse(command.NOT_ALLOWED)
+            return
+        if any(
+            call.waiting and (call.answer.entity == answer.entity or call.entity_id == entity_id)
+            for call in self._active
+        ):
+            self._refuse("busy")
+            return
+        # Reserve both slots before creating a task, even if it starts immediately.
+        seen[answer.request] = now + REMEMBER_REQUESTS
+        call = SwitchCall(answer, entity_id)
+        self._active.add(call)
+        self._hass.async_create_task(self._switch(call), f"{DOMAIN} switch")
 
-    def _may_be_switched(self) -> dict[str, str]:
-        """The entity ID now of every ticked light and switch, by its ID."""
-        return {
-            key: entity_id
-            for key, choice in self._choices.items()
-            if choice.get(CHOICE_CONTROL)
-            and (entity_id := find(self._hass, self._home, choice))
-            and split_entity_id(entity_id)[0] in SWITCHABLE
-        }
+    def _refuse(self, reason: str) -> None:
+        warn(self._hass, self._clock.now(), "Refused a message from TinyDials: %s", reason)
 
-    @callback
-    def _switch(self, entity_id: str, power: str) -> None:
-        async def switch() -> None:
-            try:
-                await self._hass.services.async_call(
-                    split_entity_id(entity_id)[0],
-                    SERVICE_TURN_ON if power == "on" else SERVICE_TURN_OFF,
-                    {"entity_id": entity_id},
-                    blocking=True,
-                )
-            except HomeAssistantError as error:
-                _LOGGER.warning("Could not switch %s: %s", entity_id, error)
+    def _target(self, key: str) -> str | None:
+        """Resolve the stable ID against current options, even before a pending reload."""
+        options = self._entry.options
+        if self._stopped or self._owner.state != SENDING or options[CONF_WORD] != self._word:
+            return None
+        for choice in options[CONF_ENTITIES]:
+            if choice[CHOICE_ID] == key and choice.get(CHOICE_CONTROL):
+                entity_id = find(self._hass, self._home, choice)
+                if entity_id and split_entity_id(entity_id)[0] in SWITCHABLE:
+                    return entity_id
+        return None
 
-        self._hass.async_create_task(switch(), f"{DOMAIN} switch")
+    async def _switch(self, call: SwitchCall) -> None:
+        answer, entity_id = call.answer, call.entity_id
+        task = asyncio.current_task()
+        assert task is not None
+
+        def expire() -> None:
+            # Release the entity even if the service swallows cancellation. Its
+            # task still occupies a global place until it actually finishes.
+            call.waiting = False
+            task.cancel()
+            warn(self._hass, self._clock.now(), "Switch call timed out for %s", entity_id)
+
+        deadline = self._clock.call_at(self._clock.now() + CALL_TIMEOUT, expire)
+        try:
+            if self._target(answer.entity) != entity_id:
+                self._refuse(command.NOT_ALLOWED)
+                return
+            await self._hass.services.async_call(
+                split_entity_id(entity_id)[0],
+                SERVICE_TURN_ON if answer.power == "on" else SERVICE_TURN_OFF,
+                {"entity_id": entity_id},
+                blocking=True,
+            )
+        except Exception as error:  # noqa: BLE001
+            warn(
+                self._hass, self._clock.now(),
+                "Could not switch %s: %s", entity_id, type(error).__name__,
+            )
+        finally:
+            deadline.cancel()
+            self._active.remove(call)
 
     # What comes from Home Assistant
 
+    def _check_report(self, call: SwitchCall, state: State | None) -> None:
+        """A device may confirm a change while the service is still running."""
+        if (
+            call.waiting
+            and state is not None
+            and call.entity_id == state.entity_id
+            and call.answer.power == state.state
+            and self._target(call.answer.entity) == state.entity_id
+        ):
+            call.waiting = False
+
     @callback
     def _state_changed(self, event: Event[EventStateChangedData]) -> None:
+        for call in self._active:
+            self._check_report(call, event.data["new_state"])
         self._look_up_all()
         self._tick()
 
@@ -260,6 +339,9 @@ class Publisher:
         if owner.state != before:
             _LOGGER.debug("The topic of %s: %s", self._word, owner.state)
             if owner.state == SENDING:
+                # A report may have arrived during a reload or disconnection.
+                for call in self._active:
+                    self._check_report(call, self._hass.states.get(call.entity_id))
                 self._schedule.begin()
             if owner.state == BLOCKED:
                 ir.async_create_issue(
@@ -332,17 +414,12 @@ class Publisher:
                 qos=1,
                 retain=True,
             )
-            self._send_failed = False
-        except HomeAssistantError as error:
-            _LOGGER.debug("Home message not sent: %s", error)
         except Exception as error:  # noqa: BLE001
-            # Once until a message goes out again, not every 30 seconds.
-            if not self._send_failed:
-                self._send_failed = True
-                _LOGGER.warning(
-                    "Home message not sent (%s). The next one is tried as usual",
-                    type(error).__name__,
-                )
+            warn(
+                self._hass, self._clock.now(),
+                "Home message not sent (%s). The next one is tried as usual",
+                type(error).__name__,
+            )
         finally:
             self._sending_now = False
             self._tick()

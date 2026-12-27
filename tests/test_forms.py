@@ -79,7 +79,7 @@ async def test_setup(house):
     entry = await set_up(
         house,
         ["sensor.living", "light.desk", "switch.fan"],
-        {"control": [LAMP], "Living room": "  Lounge ", "Fan": " "},
+        {"control": [LAMP], "sensor.living": "  Lounge ", "switch.fan": " "},
     )
     assert re.fullmatch("[0-9a-f]{32}", entry.data["home"])
     assert uuid.UUID(hex=entry.data["home"]).version == 4
@@ -96,7 +96,7 @@ async def test_nothing_is_ticked_at_first(house):
     form = await house.hass.config_entries.flow.async_configure(
         form["flow_id"], page_one(["light.desk", "switch.fan"])
     )
-    assert suggested(form) == {"control": [], "Desk lamp": "", "Fan": ""}
+    assert suggested(form) == {"control": [], "light.desk": "", "switch.fan": ""}
 
 
 async def test_thirty_entities_take_two_pages(house):
@@ -125,8 +125,8 @@ async def test_without_mqtt(house):
     [
         ([], "tinydials", {"entities": "none"}, ""),
         (["sensor.none"], "tinydials", {"entities": "not_found"}, "sensor.none"),
-        (["light.desk", "sensor.alarm"], "tinydials", {"entities": "clock"}, "Alarm"),
-        (["sensor.boot"], "tinydials", {"entities": "clock"}, "Boot"),
+        (["light.desk", "sensor.alarm"], "tinydials", {"entities": "clock"}, "sensor.alarm"),
+        (["sensor.boot"], "tinydials", {"entities": "clock"}, "sensor.boot"),
         ([f"sensor.s{n}" for n in range(65)], "tinydials", {"entities": "too_many"}, ""),
         (["light.desk"], "Tiny/dials", {"base": "word"}, ""),
         (["light.desk"], "x-command", {"base": "word"}, ""),
@@ -153,7 +153,7 @@ async def test_refused_choices(house, entities, word, errors, names):
 
 async def test_options(house):
     entry = await set_up(
-        house, ["light.desk", "switch.fan"], {"control": [LAMP, FAN], "Desk lamp": "Desk"}
+        house, ["light.desk", "switch.fan"], {"control": [LAMP, FAN], "light.desk": "Desk"}
     )
     await house.until(2)
     form = await open_options(house)
@@ -163,7 +163,7 @@ async def test_options(house):
         form["flow_id"], page_one(["switch.fan", "light.desk", "sensor.living"])
     )
     assert suggested(form) == {
-        "control": [FAN, LAMP], "Fan": "", "Desk lamp": "Desk", "Living room": "",
+        "control": [FAN, LAMP], "switch.fan": "", "light.desk": "Desk", "sensor.living": "",
     }
     # Clearing a name and a tick.
     result = await options.async_configure(form["flow_id"], {"control": [LAMP]})
@@ -192,7 +192,7 @@ async def test_odd_attributes_in_both_forms(house, attributes):
     form = await options.async_configure(
         form["flow_id"], page_one(["light.desk", "sensor.living"])
     )
-    assert list(suggested(form)) == ["control", "Desk lamp", "living"]
+    assert list(suggested(form)) == ["control", "light.desk", "sensor.living"]
     await options.async_configure(form["flow_id"], {})
     assert [c["entity_id"] for c in entry.options["entities"]] == [
         "light.desk",
@@ -209,7 +209,7 @@ async def test_clock_with_an_odd_name_is_refused(house):
         form["flow_id"], page_one(["sensor.living"])
     )
     assert form["errors"] == {"entities": "clock"}
-    assert form["description_placeholders"]["names"] == "living"
+    assert form["description_placeholders"]["names"] == "sensor.living"
 
 
 async def test_unreadable_entity_in_the_form(house, monkeypatch):
@@ -235,12 +235,12 @@ async def test_same_names_can_be_told_apart(house):
         form["flow_id"], page_one(["light.desk", "switch.fan"])
     )
     assert set(suggested(form)) == {
-        "control", "Desk lamp (light.desk)", "Desk lamp (switch.fan)",
+        "control", "light.desk", "switch.fan",
     }
 
 
 async def test_renamed_entity_keeps_its_name_and_tick_in_the_options(house):
-    entry = await set_up(house, ["light.desk"], {"control": [LAMP], "Desk lamp": "Desk"})
+    entry = await set_up(house, ["light.desk"], {"control": [LAMP], "light.desk": "Desk"})
     registry = er.async_get(house.hass)
     registry.async_update_entity("light.desk", new_entity_id="light.office")
     house.hass.states.async_remove("light.desk")
@@ -253,9 +253,9 @@ async def test_renamed_entity_keeps_its_name_and_tick_in_the_options(house):
     form = await house.hass.config_entries.options.async_configure(
         form["flow_id"], page_one(["light.office", "light.desk"])
     )
-    assert suggested(form) == {"control": [LAMP], "Desk lamp": "Desk", "Intruder": ""}
+    assert suggested(form) == {"control": [LAMP], "light.office": "Desk", "light.desk": ""}
     await house.hass.config_entries.options.async_configure(
-        form["flow_id"], {"control": [LAMP], "Desk lamp": "Desk"}
+        form["flow_id"], {"control": [LAMP], "light.office": "Desk"}
     )
     await house.settle()
     ticks = {c["id"]: c.get("control") for c in entry.options["entities"]}
@@ -345,3 +345,54 @@ def test_every_page_and_error_has_a_text(language):
         assert set(page["data"]) == {"entities"}
         assert set(page["sections"]["advanced"]["data"]) == {"word"}
     assert set(texts["config"]["abort"]) == {"mqtt_missing"}
+
+
+async def test_misleading_names(house):
+    house.set("switch.fan", "off", "Desk lamp")
+    house.set("sensor.living", "21", "Desk lamp (light.desk)")
+    house.set("light.other", "on", "control\u202elight.desk\u2066")
+    entities = ["light.desk", "switch.fan", "sensor.living", "light.other"]
+    flows = house.hass.config_entries.flow
+    form = await begin(house)
+    form = await flows.async_configure(form["flow_id"], page_one(entities))
+    assert set(suggested(form)) == {"control", *entities}
+    control = form["data_schema"].schema["control"]
+    labels = [option["label"] for option in control.config["options"]]
+    assert labels == ["light.desk — Desk lamp", "switch.fan — Desk lamp", "light.other — controllight.desk"]
+    result = await flows.async_configure(
+        form["flow_id"], {"control": [FAN], "light.desk": "Desk", "sensor.living": "Room"}
+    )
+    house.entry = result["result"]
+    await house.settle()
+    assert [(c.get("name"), c.get("control")) for c in house.entry.options["entities"]] == [
+        ("Desk", None), (None, True), ("Room", None), (None, None)
+    ]
+
+
+async def test_clock_error_identifies_each_entity(house):
+    entities = ["sensor.alarm", "sensor.boot"]
+    for entity in entities:
+        house.set(entity, "0", "Same\u202e", device_class="timestamp")
+    form = await begin(house)
+    form = await house.hass.config_entries.flow.async_configure(
+        form["flow_id"], page_one(entities)
+    )
+    assert form["description_placeholders"]["names"] == "sensor.alarm, sensor.boot"
+
+
+async def test_first_page_has_next(house):
+    setup = await begin(house)
+    assert setup["last_step"] is False
+    house.hass.config_entries.flow.async_abort(setup["flow_id"])
+    await house.lamp()
+    assert (await open_options(house))["last_step"] is False
+
+
+@pytest.mark.parametrize("language, hint", [
+    ("en", "On the next page, tick the lights and switches you want to control."),
+    ("es", "En la siguiente página, marca las luces y los interruptores que quieras controlar."),
+    ("it", "Nella pagina successiva, seleziona le luci e gli interruttori che vuoi controllare."),
+])
+def test_control_hint_on_both_first_pages(language, hint):
+    for flow, page in (("config", "user"), ("options", "init")):
+        assert hint in TEXTS[language][flow]["step"][page]["description"]
