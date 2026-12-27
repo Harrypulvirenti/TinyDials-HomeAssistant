@@ -45,10 +45,24 @@ configured language. The surrounding page follows your frontend language.
    Home Assistant names. Two rows can look alike. Check the Entity field before editing.
 4. **Show as** starts at **Automatic**. Lights, switches and binary sensors also offer Light,
    Switch, Door, Window, Motion and General sensor. Other sensors need Automatic.
-   Only switches can use **Shutter up** or **Shutter down**. Choose a separate momentary
-   switch for each direction. A tap only switches on, even if the switch still reads on.
-   The device must release itself and handle opposing requests safely. The Mac ignores
-   repeat taps on the same button for one second. Pending says nothing about movement.
+   Only switches can use **Shutter up** or **Shutter down**. Use a separate switch
+   for each direction. Check that switching on starts movement and switching off stops it.
+   The device must handle opposing requests safely. Each button controls only its own switch.
+   Tap **Up** or **Down** to request a start. Tap the same button while the switch
+   is on to request a stop. The label stays the same. If the shutter stops by
+   itself and the switch reports off, another tap starts it again.
+
+   If a stop request is refused or expires, the shutter keeps moving and the
+   button gives no warning. You can stop the shutter in Home Assistant.
+
+   The Mac ignores taps on that switch for 250 ms. For up to two seconds after
+   sending a request, a tap reverses it even if the switch has yet to confirm it.
+   A matching report ends that window early. Afterward the latest fresh reading
+   decides. The switch cannot tell you the motor position or guarantee movement.
+
+   Update both ends for this feature. Mac build 284 with TinyDials 0.1.6 and the
+   updated Mac with 0.1.5 both show Up and Down and can only send on. Use Home
+   Assistant to stop the shutter in either mixed setup.
 5. Control starts off. **Allow control from widgets** works only for lights and switches
    with Automatic, Light, Switch or a compatible shutter button selected. Check the safety advice below before enabling it.
    If you change Entity in a row the server has seen, Submit turns control off and asks
@@ -187,10 +201,17 @@ and choose **Connect**. Use the dedicated broker login here. Keep your Home Assi
 
 ## If something is wrong
 
-A `busy` message means TinyDials refused a tap. You can tap the same light or switch again as
-soon as it reports the requested state or the call finishes. After 10 seconds, TinyDials asks
-Home Assistant to cancel a slow call and lets you tap again. **Check the device first** because
-the command may still take effect. TinyDials never queues or retries taps.
+A `busy` message means TinyDials refused a tap. For an ordinary light or switch,
+you can tap again as soon as it reports the requested state or the call finishes.
+For a shutter, TinyDials waits for the current service call to finish and keeps
+only the newest waiting tap on that switch. It checks the selection, permission,
+availability and command age again before sending. It sends an explicit on or off
+even if the reading already matches. TinyDials never retries a tap.
+
+After 10 seconds TinyDials asks Home Assistant to cancel a slow call. A waiting
+shutter request can then go through if still valid and a call slot is available.
+**Check the device first** if a call times out. A service that ignores cancellation
+can still act late and undo the newer command.
 
 TinyDials allows up to eight running calls in total, including calls still running after a
 cancellation request. It also refuses new taps after 256 accepted taps in 70 seconds.

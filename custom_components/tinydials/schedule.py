@@ -43,7 +43,9 @@ class Schedule:
             if row == last:
                 continue
             domain = self._domains[key]
-            if row.get("state") != last.get("state") and domain in SWITCHABLE:
+            if domain in SWITCHABLE and (
+                row.get("state") != last.get("state") or row.get("switch_state") != last.get("switch_state")
+            ):
                 return -math.inf
             if row.get("state") != last.get("state") and domain == "binary_sensor":
                 at = self._changed_at.get(key, -math.inf) + BINARY_EVERY

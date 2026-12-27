@@ -124,7 +124,7 @@
         },
         "show_as": {
           "name": "Show as",
-          "description": "Use Automatic for ordinary sensors. Binary sensors are read-only. Only switches can use shutter buttons. Each button only switches on and is meant for a momentary switch."
+          "description": "Use Automatic for ordinary sensors. Binary sensors are read-only. Only switches can use shutter buttons. Use a separate switch for each direction. Turning it on starts the shutter and turning it off stops it."
         },
         "control": {
           "name": "Allow control from widgets",

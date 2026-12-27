@@ -1,5 +1,21 @@
 # TinyDials release notes
 
+## 0.1.6
+
+- With the updated Mac app, tap Up or Down to request a start and tap the same
+  button while running to request a stop. Once the shutter stops by itself and
+  reports off, another tap starts it again. Each button controls only its own switch.
+- The Mac ignores repeats for 250 ms and lets you reverse an unconfirmed request
+  for up to two seconds. TinyDials keeps only the newest tap waiting behind a
+  slow call. A timed-out call may still take effect if cancellation fails.
+- Update both ends to use the second tap. Restart Home Assistant after updating
+  and refresh the setup page. Existing permissions still apply.
+
+## 0.1.5
+
+- Added Shutter up and Shutter down buttons under Show as for separate switches.
+  A tap turns on the selected switch when control is enabled.
+
 ## 0.1.4
 
 - Setup and Configure share one list. Add entities, edit with the pencil, remove with the

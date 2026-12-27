@@ -107,6 +107,8 @@ def look_up(hass: HomeAssistant, home: str, choice: Choice) -> tuple[Row, Choice
         row["unit"] = shown.unit
     if shown.state is not None:
         row["state"] = shown.state
+    if shown.type in SHUTTERS and shown.state == "ready" and state is not None:
+        row["switch_state"] = state.state
     if (
         entity_id is not None
         and domain in SWITCHABLE

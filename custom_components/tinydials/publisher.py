@@ -13,6 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import SERVICE_TURN_OFF, SERVICE_TURN_ON
 from homeassistant.core import (
     CALLBACK_TYPE,
+    CoreState,
     Event,
     EventStateChangedData,
     HomeAssistant,
@@ -62,6 +63,9 @@ class SwitchCall:
 
     answer: command.Answer
     entity_id: str
+    shutter: str | None
+    publisher: "Publisher"
+    following: command.Answer | None = None
     waiting: bool = True
 
 
@@ -133,6 +137,7 @@ class Publisher:
     def stop(self) -> None:
         """End everything. The kept message stays: clearing it is not decided here."""
         self._stopped = True
+        self._discard_waiters()
         while self._remove:
             self._remove.pop()()
         if self._stop_tracking:
@@ -200,31 +205,64 @@ class Publisher:
         if answer.result != command.ACCEPTED:
             self._refuse(answer.result)
             return
-        if len(seen) >= MAX_REQUESTS or len(self._active) >= MAX_CALLS:
+        if len(seen) >= MAX_REQUESTS:
             self._refuse("busy")
             return
-        entity_id = self._target(answer)
-        if entity_id is None:
+        target = self._target(answer)
+        if target is None:
             self._refuse(command.NOT_ALLOWED)
             return
-        if any(
-            call.waiting and (call.answer.entity == answer.entity or call.entity_id == entity_id)
-            for call in self._active
-        ):
+        entity_id, shutter = target
+        for previous in self._active:
+            if not previous.waiting or (
+                previous.answer.entity != answer.entity and previous.entity_id != entity_id
+            ):
+                continue
+            if (
+                shutter and previous.shutter == shutter and previous.publisher is self
+                and previous.entity_id == entity_id and previous.answer.entity == answer.entity
+            ):
+                # Keep even a third tap matching the first. The first can fail.
+                seen[answer.request] = now + REMEMBER_REQUESTS
+                previous.following = answer
+            else:
+                self._refuse("busy")
+            return
+        if len(self._active) >= MAX_CALLS:
             self._refuse("busy")
             return
-        # Reserve both slots before creating a task, even if it starts immediately.
         seen[answer.request] = now + REMEMBER_REQUESTS
-        call = SwitchCall(answer, entity_id)
+        self._start_call(SwitchCall(answer, entity_id, shutter, self))
+
+    def _discard_waiters(self) -> None:
+        for call in self._active:
+            if call.publisher is self:
+                call.following = None
+
+    def _advance(self, call: SwitchCall) -> None:
+        """Release once, including when a timed-out service returns late."""
+        call.waiting = False
+        answer, call.following = call.following, None
+        if answer is None:
+            return
+        if len(self._active) >= MAX_CALLS:
+            self._refuse("busy")
+            return
+        self._start_call(SwitchCall(answer, call.entity_id, call.shutter, self))
+
+    def _start_call(self, call: SwitchCall) -> None:
         self._active.add(call)
         self._hass.async_create_task(self._switch(call), f"{DOMAIN} switch")
 
     def _refuse(self, reason: str) -> None:
         warn(self._hass, self._clock.now(), "Refused a message from TinyDials: %s", reason)
 
-    def _target(self, answer: command.Answer) -> str | None:
+    def _target(self, answer: command.Answer) -> tuple[str, str | None] | None:
         """Resolve the stable ID against current options, even before a pending reload."""
         options = self._entry.options
+        # Shutdown can begin before the entry unloads, even between taps.
+        if self._hass.state is not CoreState.running:
+            return None
         if self._stopped or self._owner.state != SENDING or options[CONF_WORD] != self._word:
             return None
         for choice in options[CONF_ENTITIES]:
@@ -232,9 +270,10 @@ class Publisher:
                 # Recompute the very same row used for publication. The device
                 # or its effective drawing may have changed since the last send.
                 row, known = look_up(self._hass, self._home, choice)
-                if row["type"] in SHUTTERS and (answer.power != "on" or row.get("state") != "ready"):
+                shutter = row["type"] in SHUTTERS
+                if not row.get("control") or (shutter and row.get("state") != "ready"):
                     return None
-                return known[CHOICE_ENTITY_ID] if row.get("control") else None
+                return known[CHOICE_ENTITY_ID], row["type"] if shutter else None
         return None
 
     async def _switch(self, call: SwitchCall) -> None:
@@ -245,13 +284,21 @@ class Publisher:
         def expire() -> None:
             # Release the entity even if the service swallows cancellation. Its
             # task still occupies a global place until it actually finishes.
-            call.waiting = False
             task.cancel()
+            if call.shutter:
+                # Give cancellation a turn to free the global slot. If ignored,
+                # release the shutter anyway, still counting the old task.
+                self._hass.loop.call_soon(self._advance, call)
+            else:
+                call.waiting = False
             warn(self._hass, self._clock.now(), "Switch call timed out for %s", entity_id)
 
         deadline = self._clock.call_at(self._clock.now() + CALL_TIMEOUT, expire)
         try:
-            if answer.entity not in self._allowed or self._target(answer) != entity_id:
+            if call.shutter and not command.current(answer.at, self._clock.time()):
+                self._refuse(command.EXPIRED)
+                return
+            if answer.entity not in self._allowed or self._target(answer) != (entity_id, call.shutter):
                 self._refuse(command.NOT_ALLOWED)
                 return
             await self._hass.services.async_call(
@@ -268,17 +315,19 @@ class Publisher:
         finally:
             deadline.cancel()
             self._active.remove(call)
+            self._advance(call)
 
     # What comes from Home Assistant
 
     def _check_report(self, call: SwitchCall, state: State | None) -> None:
         """A device may confirm a change while the service is still running."""
         if (
-            call.waiting
+            not call.shutter
+            and call.waiting
             and state is not None
             and call.entity_id == state.entity_id
             and call.answer.power == state.state
-            and self._target(call.answer) == state.entity_id
+            and self._target(call.answer) == (state.entity_id, call.shutter)
         ):
             call.waiting = False
 
@@ -345,6 +394,8 @@ class Publisher:
                 for call in self._active:
                     self._check_report(call, self._hass.states.get(call.entity_id))
                 self._schedule.begin()
+            else:
+                self._discard_waiters()
             if owner.state == BLOCKED:
                 ir.async_create_issue(
                     self._hass,

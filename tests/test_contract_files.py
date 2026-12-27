@@ -330,8 +330,7 @@ def test_commands(case):
         allowed={r["id"] for r in HOME_MESSAGE["entities"] if r.get("control")},
         seen=case.get("seen", ()),
     )
-    # The envelope is valid. The live target check below enforces on-only drawings.
-    assert answer.result == case.get("envelope", case["result"])
+    assert answer.result == case["result"]
     if answer.result == "accepted":
         tap = json.loads(case["payload"])
         assert (answer.entity, answer.power) == (tap["entity"], tap["power"])

@@ -124,7 +124,7 @@
         },
         "show_as": {
           "name": "Mostra come",
-          "description": "Usa Automatico per i sensori normali. I sensori binari sono di sola lettura. Solo gli interruttori possono usare i pulsanti per tapparelle. Ogni pulsante invia solo il comando di accensione ed è pensato per un interruttore momentaneo."
+          "description": "Usa Automatico per i sensori normali. I sensori binari sono di sola lettura. Solo gli interruttori possono usare i pulsanti per tapparelle. Usa un interruttore per ogni direzione. Accendilo per avviare la tapparella e spegnilo per fermarla."
         },
         "control": {
           "name": "Consenti il controllo dai widget",

@@ -124,7 +124,7 @@
         },
         "show_as": {
           "name": "Mostrar como",
-          "description": "Usa Automático para los sensores normales. Los sensores binarios son de solo lectura. Solo los interruptores admiten botones de persiana. Cada botón solo envía la orden de encendido y está pensado para un interruptor momentáneo."
+          "description": "Usa Automático para los sensores normales. Los sensores binarios son de solo lectura. Solo los interruptores admiten botones de persiana. Usa un interruptor para cada sentido. Al encenderlo, la persiana se mueve y al apagarlo se detiene."
         },
         "control": {
           "name": "Permitir el control desde los widgets",

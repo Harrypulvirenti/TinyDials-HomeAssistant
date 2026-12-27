@@ -6,6 +6,8 @@ import logging
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import CoreState, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 import pytest
@@ -13,7 +15,7 @@ import pytest
 from custom_components.tinydials import choices, owner, publisher
 
 from .conftest import HOME, TOPIC, message_of
-from .test_integration import tap
+from .test_integration import LAMP, tap
 
 
 def test_home_size_before_parsing():
@@ -341,6 +343,149 @@ async def test_report_allows_next_tap_and_late_end_keeps_new_place(world, late_e
         first.set()
         rest.set()
         await world.settle()
+
+
+async def install_shutter(world, initial="off"):
+    world.registry({"switch.up": LAMP})
+    world.set("switch.up", initial)
+    await world.install([{"entity_id": "switch.up", "id": LAMP, "control": True,
+                          "show_as": "shutter_up"}])
+    await world.until(2)
+
+
+@pytest.mark.parametrize("first,last", [("on", "off"), ("off", "on")])
+@pytest.mark.parametrize("mode", ["slow", "reported", "failed", "timeout", "stubborn"])
+@pytest.mark.parametrize("reverse_again", [False, True])
+async def test_shutter_final_power(world, first, last, mode, reverse_again):
+    await install_shutter(world, last)
+    release = asyncio.Event()
+    calls = []
+
+    async def apply(call):
+        power = call.service.removeprefix("turn_")
+        calls.append(power)
+        if len(calls) == 1:
+            if mode == "reported":
+                world.set("switch.up", power)
+            try:
+                await release.wait()
+            except asyncio.CancelledError:
+                if mode != "stubborn":
+                    raise
+                await release.wait()
+                return
+            if mode == "failed":
+                raise HomeAssistantError("service failed")
+        world.set("switch.up", power)
+
+    for service in ("turn_on", "turn_off"):
+        world.hass.services.async_register("switch", service, apply)
+    try:
+        send(world, tap(1, power=first))
+        await advance_busy(world, 2.282)
+        send(world, tap(2, power=last))
+        await advance_busy(world, 2.55 if reverse_again else 2.452)
+        if reverse_again:
+            send(world, tap(3, power=first))
+            await advance_busy(world, 2.6)
+        before_release = calls.copy()
+        if mode in ("timeout", "stubborn"):
+            await advance_busy(world, 12)
+            assert len(calls) == 2
+    finally:
+        release.set()
+        await world.settle()
+    expected = first if reverse_again else last
+    assert world.hass.states.get("switch.up").state == expected
+    assert before_release == [first]
+    assert calls == [first, expected]
+
+
+@pytest.mark.parametrize("first,last", [("on", "off"), ("off", "on")])
+@pytest.mark.parametrize("waiting", [True, False])
+async def test_shutter_shutdown(world, first, last, waiting):
+    hass = world.hass
+    hass.set_state(CoreState.starting)
+    await install_shutter(world, last)
+    await hass.async_start()
+    await world.settle()
+    await world.until(4)
+    release = asyncio.Event()
+    calls = []
+
+    async def hold(call):
+        calls.append((call.service, hass.state))
+        await release.wait()
+
+    @callback
+    def stopping(event):
+        if not waiting:
+            send(world, tap(2, power=last))
+        release.set()
+
+    for service in ("turn_on", "turn_off"):
+        hass.services.async_register("switch", service, hold)
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stopping)
+    if waiting:
+        send(world, tap(1, power=first))
+        await advance_busy(world, 4.3)
+        send(world, tap(2, power=last))
+    expected = [(f"turn_{first}", CoreState.running)] if waiting else []
+    assert calls == expected
+    await hass.async_stop()
+    await world.settle()
+    assert release.is_set()
+    assert not hass.data[publisher.ACTIVE]
+    assert calls == expected
+
+
+@pytest.mark.parametrize("change", [
+    "control", "type", "removed", "renamed", "unavailable", "expired", "unload", "stop", "disconnect",
+])
+async def test_shutter_waiter_invalidated(world, change):
+    await install_shutter(world)
+    release = asyncio.Event()
+    calls = []
+
+    async def hold(call):
+        calls.append(call.service)
+        await release.wait()
+
+    for service in ("turn_on", "turn_off"):
+        world.hass.services.async_register("switch", service, hold)
+    entry = world.entry
+    try:
+        send(world, tap(1))
+        await advance_busy(world, 2.3)
+        send(world, tap(2, power="off", at=-32))
+        await advance_busy(world, 2.4)
+        if change == "expired":
+            await advance_busy(world, 3)
+        elif change == "stop":
+            entry.runtime_data.stop()
+        elif change == "unload":
+            await world.hass.config_entries.async_unload(entry.entry_id)
+        elif change == "disconnect":
+            world.broker.disconnect()
+        elif change == "renamed":
+            er.async_get(world.hass).async_update_entity("switch.up", new_entity_id="switch.office")
+            world.set("switch.office", "on")
+        elif change == "unavailable":
+            world.set("switch.up", "unavailable")
+        else:
+            choice = dict(entry.options["entities"][0])
+            if change == "control":
+                choice["control"] = False
+            if change == "type":
+                choice["show_as"] = "shutter_down"
+            rows = [] if change == "removed" else [choice]
+            world.hass.config_entries.async_update_entry(
+                entry, options={**entry.options, "entities": rows}
+            )
+    finally:
+        release.set()
+        await world.settle()
+    assert calls == ["turn_on"]
 
 
 async def test_quick_taps_on_a_slow_light(world):

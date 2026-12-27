@@ -646,7 +646,7 @@ async def test_shutter_rechecks_live_target(world):
     for service in ("turn_on", "turn_off"):
         world.hass.services.async_register("switch", service, calls.append)
     world.registry({"switch.plug": LAMP})
-    world.set("switch.plug", "on", "Office")
+    world.set("switch.plug", "off", "Office")
     entry = await world.install([
         {"id": LAMP, "entity_id": "switch.plug", "control": True}
     ])
@@ -655,10 +655,11 @@ async def test_shutter_rechecks_live_target(world):
     world.hass.config_entries.async_update_entry(
         entry, options={**entry.options, "entities": [choice]}
     )
-    # An old off offer must fail even before the reload.
+    # Explicit off remains safe even when the reading already says off.
     world.broker.another_sends(COMMANDS, tap(power="off"), retain=False)
     await world.settle()
-    assert not calls
+    assert [call.service for call in calls] == ["turn_off"]
+    calls.clear()
     await world.hass.config_entries.async_reload(entry.entry_id)
     await world.settle()
     world.set("switch.plug", "unavailable")
@@ -666,12 +667,31 @@ async def test_shutter_rechecks_live_target(world):
     await world.settle()
     assert not calls
     assert rows(world)[LAMP]["state"] == "unavailable"
-    world.set("switch.plug", "on")
-    await world.settle()
-    for number in (3, 4):
-        world.broker.another_sends(COMMANDS, tap(number), retain=False)
+    for number, (state, power) in enumerate([
+        ("off", "off"), ("off", "on"), ("on", "on"), ("on", "off"),
+    ], start=3):
+        world.set("switch.plug", state)
         await world.settle()
-    assert [call.service for call in calls] == ["turn_on", "turn_on"]
+        assert rows(world)[LAMP]["state"] == "ready"
+        assert rows(world)[LAMP]["switch_state"] == state
+        world.broker.another_sends(COMMANDS, tap(number, power=power), retain=False)
+        await world.settle()
+        assert [call.service for call in calls] == ["turn_" + power]
+        calls.clear()
+
+
+@pytest.mark.parametrize("permitted", [True, False])
+async def test_shutter_stop_permission(world, permitted):
+    calls = []
+    world.hass.services.async_register("switch", "turn_off", calls.append)
+    world.registry({"switch.plug": LAMP})
+    world.set("switch.plug", "on", "Office")
+    await world.install([{"id": LAMP, "entity_id": "switch.plug", "show_as": "shutter_down",
+                          "control": permitted}])
+    await world.until(2)
+    world.broker.another_sends(COMMANDS, tap(power="off"), retain=False)
+    await world.settle()
+    assert [call.data["entity_id"] for call in calls] == (["switch.plug"] if permitted else [])
 
 
 @pytest.mark.parametrize("power", ["on", "off"])

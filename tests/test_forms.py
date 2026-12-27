@@ -391,6 +391,7 @@ async def test_show_as_matrix(world, domain, kind, control):
         assert "unit" not in row
         if shutter:
             assert row["state"] == ("ready" if value in ("on", "off") else "unavailable")
+            assert row.get("switch_state") == (value if value in ("on", "off") else None)
         elif value in ("unknown", "unavailable"):
             assert "state" not in row
         else:

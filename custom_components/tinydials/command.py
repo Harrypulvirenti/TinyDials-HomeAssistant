@@ -28,6 +28,12 @@ class Answer:
     entity: str = ""
     power: str = ""
     request: str = ""
+    at: float = 0
+
+
+def current(at: float, now: float) -> bool:
+    """Apply the same clock tolerance at receipt and after waiting."""
+    return now - TAP_LATE < at <= now + TAP_AHEAD
 
 
 def _once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -79,8 +85,8 @@ def judge(
     if entity not in allowed:
         return Answer(NOT_ALLOWED)
     # Written without a subtraction, which fails for an endless number.
-    if not now - TAP_LATE < at <= now + TAP_AHEAD:
+    if not current(at, now):
         return Answer(EXPIRED)
     if request in seen:
         return Answer(REPEATED)
-    return Answer(ACCEPTED, entity, power, request)
+    return Answer(ACCEPTED, entity, power, request, at)
