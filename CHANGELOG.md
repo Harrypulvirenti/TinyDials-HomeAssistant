@@ -1,5 +1,12 @@
 # TinyDials release notes
 
+## 0.1.7
+
+- The hint in setup and Configure now explains that **Add** and **Save** update
+  the draft. Press **Submit** on the main page to keep your changes.
+- Only the wording has changed. TinyDials works the same way and keeps your saved settings.
+- After updating, restart Home Assistant, then reload the browser page to see the new hint.
+
 ## 0.1.6
 
 - With the updated Mac app, tap Up or Down to request a start and tap the same

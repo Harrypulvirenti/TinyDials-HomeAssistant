@@ -21,7 +21,7 @@
     "step": {
       "user": {
         "title": "Choose entities",
-        "description": "Add up to {limit} entities. Drag to reorder. Submit saves the whole list.{missing}",
+        "description": "Add up to {limit} entities. Drag to reorder. Add and Save update the draft. Press Submit on the main page to keep your changes.{missing}",
         "data": {
           "entities": "Entities"
         },
@@ -59,7 +59,7 @@
     "step": {
       "choose": {
         "title": "Choose entities",
-        "description": "Add up to {limit} entities. Drag to reorder. Submit saves the whole list.{missing}",
+        "description": "Add up to {limit} entities. Drag to reorder. Add and Save update the draft. Press Submit on the main page to keep your changes.{missing}",
         "data": {
           "entities": "Entities"
         },

@@ -71,7 +71,8 @@ configured language. The surrounding page follows your frontend language.
    Home Assistant sends only the final values.
 6. Use the pencil to edit, the bin to remove and the handle to drag rows into widget order.
    Open **Advanced** only to change the first word of the MQTT topic.
-7. **Submit saves the whole list.** Add and Save in a row only update the draft.
+7. **Add** and **Save** update the draft. Press **Submit** on the main page to keep
+   your changes.
    Closing the main form before Submit discards the draft. Correct any errors and submit
    again. If another window saved first or a device was replaced, reopen Configure and
    check the current settings.

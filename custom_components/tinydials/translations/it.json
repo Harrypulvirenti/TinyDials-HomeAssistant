@@ -21,7 +21,7 @@
     "step": {
       "user": {
         "title": "Scegli entità",
-        "description": "Aggiungi fino a {limit} entità. Trascina per riordinare. Invia salva tutta la lista.{missing}",
+        "description": "Aggiungi fino a {limit} entità. Trascina per riordinare. Aggiungi e Salva aggiornano la bozza. Premi Invia nella pagina principale per conservare le modifiche.{missing}",
         "data": {
           "entities": "Entità"
         },
@@ -59,7 +59,7 @@
     "step": {
       "choose": {
         "title": "Scegli entità",
-        "description": "Aggiungi fino a {limit} entità. Trascina per riordinare. Invia salva tutta la lista.{missing}",
+        "description": "Aggiungi fino a {limit} entità. Trascina per riordinare. Aggiungi e Salva aggiornano la bozza. Premi Invia nella pagina principale per conservare le modifiche.{missing}",
         "data": {
           "entities": "Entità"
         },

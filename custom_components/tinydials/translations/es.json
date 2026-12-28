@@ -21,7 +21,7 @@
     "step": {
       "user": {
         "title": "Elegir entidades",
-        "description": "Añade hasta {limit} entidades. Arrastra para reordenar. Enviar guarda toda la lista.{missing}",
+        "description": "Añade hasta {limit} entidades. Arrastra para reordenar. Añadir y Guardar actualizan el borrador. Pulsa Enviar en la página principal para conservar los cambios.{missing}",
         "data": {
           "entities": "Entidades"
         },
@@ -59,7 +59,7 @@
     "step": {
       "choose": {
         "title": "Elegir entidades",
-        "description": "Añade hasta {limit} entidades. Arrastra para reordenar. Enviar guarda toda la lista.{missing}",
+        "description": "Añade hasta {limit} entidades. Arrastra para reordenar. Añadir y Guardar actualizan el borrador. Pulsa Enviar en la página principal para conservar los cambios.{missing}",
         "data": {
           "entities": "Entidades"
         },
